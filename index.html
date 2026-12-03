@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <script>
-  /* The author's own analytics, loaded only on his domain. A copy of this page on another address loads nothing: delete this block. */
+  /* The author's own setup, active only on his domain. A copy of this page on another address does nothing here: delete this block.
+     His map lives at yizhouyu.dev/trip/, so the copy that this repository publishes sends visitors there; then his analytics. */
+  if (location.hostname === 'yizhouyu.dev' && location.pathname.indexOf('/scratch-map') === 0) location.replace('/trip/' + location.search + location.hash);
   if (location.hostname === 'yizhouyu.dev') (function () {
     function add(src, attrs) { var s = document.createElement('script'); s.async = true; s.src = src; for (var k in attrs || {}) s.setAttribute(k, attrs[k]); document.head.appendChild(s); }
     window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', 'G-T39LJ72QFL');
@@ -16,12 +18,12 @@
 <meta name="robots" content="noindex">
 <title>我们去过的地方 · Where we've been</title>
 <meta name="description" content="我们去过的国家、美国各州和中国各省，每个地方是哪年哪月去的。A map of the countries, US states and Chinese provinces we have been to, with the month of every visit.">
-<link rel="canonical" href="https://yizhouyu.dev/scratch-map/">
+<link rel="canonical" href="https://yizhouyu.dev/trip/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yizhou Yu">
 <meta property="og:title" content="我们去过的地方 · Where we've been">
 <meta property="og:description" content="A map of the countries, US states and Chinese provinces we have been to, with the month of every visit.">
-<meta property="og:url" content="https://yizhouyu.dev/scratch-map/">
+<meta property="og:url" content="https://yizhouyu.dev/trip/">
 <meta property="og:image" content="https://yizhouyu.dev/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

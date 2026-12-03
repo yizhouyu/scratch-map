@@ -2,7 +2,7 @@
 
 A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour, the rest is gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one.
 
-Live: https://yizhouyu.dev/scratch-map/
+Live: https://yizhouyu.dev/trip/
 
 ![The map of US states, visited ones in colour](docs/screenshot.png)
 
@@ -80,7 +80,7 @@ About the map of China: the outline follows the way China draws its own borders,
 
 一张记录去过哪里的地图：世界按国家、美国按州、中国按省。去过的地方是彩色的，其余是金色。点开一个地方，能看到每次去的年份和月份、看了什么，有视频的带链接。
 
-线上：https://yizhouyu.dev/scratch-map/
+线上：https://yizhouyu.dev/trip/
 
 纯静态页面：只有 HTML、CSS 和 JavaScript，不用构建、不用服务器、不用任何密钥。中英文、深浅色、手机上也能用。
 
