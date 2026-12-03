@@ -2,7 +2,7 @@
 
 [中文说明在下面](#我们去过的地方)
 
-A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour, the rest is gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one.
+A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour (one colour for places both of you have been to, one for each of you alone), the rest is pale gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one. Pick a year to see only that year.
 
 Live: https://yizhouyu.dev/trip/
 
@@ -34,7 +34,7 @@ To look at it on your computer: `python3 -m http.server 8000`, then open http://
 | `where` | The places the trip lights up (see the codes below). A list, or, when one trip covered several places, `{ code: { zh, en, vlog } }` so that each place shows only what was seen there. |
 | `zh`, `en` | A few words on what you saw, in Chinese and English. `''` if all you know is that you have been. |
 | `vlog` | Optional link to a video or playlist. |
-| `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. The map opens on the places both of you have been to; "only me" and "only my wife" are the other two views, and a year can be picked. |
+| `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. The map shows everything in three colours; the two people can be switched off one at a time, and the key filters to one kind. |
 | `about` | Optional `{ zh, en }` words in place of a date, such as `In middle school`. |
 | `home` | `true` for a place you grew up in (no date). |
 
@@ -47,6 +47,10 @@ Place codes:
 A state or a province also lights up its country on the world map, so for the United States and China use the state or province code whenever you know it.
 
 Everything else (counts, percentages, colours, the list, all three maps) is worked out from these rows.
+
+## Colours
+
+Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife`; places both of you have been to on separate trips get stripes of `--stripe` on top (a hollow ring on small dots). Change the values there and the map, the key and the list follow.
 
 ## Files
 
