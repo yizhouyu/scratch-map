@@ -21,7 +21,7 @@ It is a static page: plain HTML, CSS and JavaScript, no build step, no server, n
 
 3. **Turn on Pages.** In your repository: Settings → Pages → Source: **GitHub Actions**. Every push then publishes the map at `https://<you>.github.io/<repository>/` within a minute or two.
 
-Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it.
+Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it. The small "Make your own map" link under the list points back to this repository; keep it or delete it (`#src` in `index.html`).
 
 To look at it on your computer: `python3 -m http.server 8000`, then open http://localhost:8000/.
 
@@ -34,7 +34,7 @@ To look at it on your computer: `python3 -m http.server 8000`, then open http://
 | `where` | The places the trip lights up (see the codes below). A list, or, when one trip covered several places, `{ code: { zh, en, vlog } }` so that each place shows only what was seen there. |
 | `zh`, `en` | A few words on what you saw, in Chinese and English. `''` if all you know is that you have been. |
 | `vlog` | Optional link to a video or playlist. |
-| `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. |
+| `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. The map opens on the places both of you have been to; "only me" and "only my wife" are the other two views, and a year can be picked. |
 | `about` | Optional `{ zh, en }` words in place of a date, such as `In middle school`. |
 | `home` | `true` for a place you grew up in (no date). |
 
@@ -73,8 +73,10 @@ The code is under the MIT licence (`LICENSE`). The files in `data/` come from th
 | `data/us-states.json` | [Natural Earth](https://www.naturalearthdata.com/) 1:50m admin-1 states and provinces (lakes cut out) | Public domain |
 | `data/cn-provinces.json` | Natural Earth 1:10m: countries in the "point of view: China" edition, admin-1 provinces, and the maritime indicator lines for China | Public domain |
 | `data/places.json` | ISO 3166-1 codes; Chinese and English names from [Unicode CLDR](https://cldr.unicode.org/) | Unicode License v3, © Unicode, Inc. |
+| `data/flags/*.svg` | [flag-icons](https://github.com/lipis/flag-icons) 7.2.3 | MIT licence, © 2013 Panayiotis Lipiridis |
+| capitals in `data/us-states.json` and `data/cn-provinces.json` | Natural Earth 1:10m populated places | Public domain |
 
-About the map of China: the outline follows the way China draws its own borders, as Natural Earth records that point of view, and the lines between provinces come from Natural Earth's admin-1 data. Land that the outline has and the provinces file lacks is joined to the province next to it (`tools/build_china.py`). It is not an officially reviewed map, and Natural Earth draws nine dashes in the South China Sea. On the world map, borders are Natural Earth's default (de facto) ones. The maps are here to mark where someone has been, nothing more.
+About the map of China: the outline follows the way China draws its own borders, as Natural Earth records that point of view, and the lines between provinces come from Natural Earth's admin-1 data. Land that the outline has and the provinces file lacks is joined to the province next to it (`tools/build_china.py`). Hong Kong, Macao and Taiwan are province-level units on that map, and on the world map they are drawn as part of China. It is not an officially reviewed map, and Natural Earth draws nine dashes in the South China Sea. On the world map, borders are Natural Earth's default (de facto) ones. The maps are here to mark where someone has been, nothing more.
 
 ---
 
