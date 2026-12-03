@@ -19,7 +19,7 @@ It is a static page: plain HTML, CSS and JavaScript, no build step, no server, n
 
 3. **Turn on Pages.** In your repository: Settings → Pages → Source: **GitHub Actions**. Every push then publishes the map at `https://<you>.github.io/<repository>/` within a minute or two.
 
-Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title and description for link previews are at the top of `index.html`. The analytics block in `index.html` only loads on the author's domain; delete it.
+Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it.
 
 To look at it on your computer: `python3 -m http.server 8000`, then open http://localhost:8000/.
 
