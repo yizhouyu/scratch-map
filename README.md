@@ -1,0 +1,102 @@
+# Where we've been
+
+A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour, the rest is gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one.
+
+Live: https://yizhouyu.dev/scratch-map/
+
+![The map of US states, visited ones in colour](docs/screenshot.png)
+
+It is a static page: plain HTML, CSS and JavaScript, no build step, no server, no API keys. English and Chinese, light and dark, works on a phone.
+
+## Make it yours
+
+1. **Copy it.** Press **Use this template** at the top of this page and create your own repository.
+2. **Put in your trips.** Copy `visited.example.js` over `visited.js` and replace the rows with your own (you can do this in the GitHub editor). One row per trip:
+
+   ```js
+   { when: '2024-05', where: ['JPN'], zh: '东京、京都', en: 'Tokyo, Kyoto' },
+   ```
+
+3. **Turn on Pages.** In your repository: Settings → Pages → Source: **GitHub Actions**. Every push then publishes the map at `https://<you>.github.io/<repository>/` within a minute or two.
+
+Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title and description for link previews are at the top of `index.html`. The analytics block in `index.html` only loads on the author's domain; delete it.
+
+To look at it on your computer: `python3 -m http.server 8000`, then open http://localhost:8000/.
+
+## The data file: `visited.js`
+
+| Field | What to write |
+|---|---|
+| `when` | `'YYYY-MM'`, the month the trip started. `'YYYY'` if you only know the year. `''` if you do not know: then no date is shown. |
+| `to` | Optional `'YYYY-MM'`, when the trip ran into another month. |
+| `where` | The places the trip lights up (see the codes below). A list, or, when one trip covered several places, `{ code: { zh, en, vlog } }` so that each place shows only what was seen there. |
+| `zh`, `en` | A few words on what you saw, in Chinese and English. `''` if all you know is that you have been. |
+| `vlog` | Optional link to a video or playlist. |
+| `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. |
+| `about` | Optional `{ zh, en }` words in place of a date, such as `In middle school`. |
+| `home` | `true` for a place you grew up in (no date). |
+
+Place codes:
+
+- Countries: ISO 3166-1 alpha-3, as listed in `data/places.json` (`MEX`, `JPN`, `CAN`).
+- US states: `US-` + postal code (`US-NY`, `US-CA`, `US-DC`). Puerto Rico is `PRI`, the US Virgin Islands `VIR`; both count as the United States on the world map.
+- Chinese provinces: `CN-` + two letters, as listed in `data/cn-provinces.json` (`CN-SH`, `CN-SC`, `CN-XJ`).
+
+A state or a province also lights up its country on the world map, so for the United States and China use the state or province code whenever you know it.
+
+Everything else (counts, percentages, colours, the list, all three maps) is worked out from these rows.
+
+## Files
+
+| | |
+|---|---|
+| `index.html`, `style.css` | The page and its look. |
+| `visited.js` | Your trips. The only file you need to edit. |
+| `i18n.js` | Every word on the page, Chinese and English. |
+| `app.js` | State, the list, the numbers. |
+| `map.js` | The map: pan, zoom, tap, and the reveal animation. |
+| `geo.js` | Decoding the map files and the projections. |
+| `data/` | Base maps and the country list. |
+| `tools/` | Scripts that rebuilt the base maps, and `stamp.py` (below). |
+
+The publish workflow runs `tools/stamp.py`, which adds a version stamp to every script, style and data reference, so that a visitor's browser never runs an old cached script against newer data. If you host the files another way, run `python3 tools/stamp.py` yourself before uploading.
+
+## Map data
+
+The code is under the MIT licence (`LICENSE`). The files in `data/` come from these sources:
+
+| File | Source | Terms |
+|---|---|---|
+| `data/world.json` | [world-atlas](https://github.com/topojson/world-atlas) 2.0.2, `countries-50m.json`, built from Natural Earth 1:50m | ISC licence, © 2013–2019 Michael Bostock; Natural Earth is public domain |
+| `data/us-states.json` | [Natural Earth](https://www.naturalearthdata.com/) 1:50m admin-1 states and provinces (lakes cut out) | Public domain |
+| `data/cn-provinces.json` | Natural Earth 1:10m: countries in the "point of view: China" edition, admin-1 provinces, and the maritime indicator lines for China | Public domain |
+| `data/places.json` | ISO 3166-1 codes; Chinese and English names from [Unicode CLDR](https://cldr.unicode.org/) | Unicode License v3, © Unicode, Inc. |
+
+About the map of China: the outline follows the way China draws its own borders, as Natural Earth records that point of view, and the lines between provinces come from Natural Earth's admin-1 data. Land that the outline has and the provinces file lacks is joined to the province next to it (`tools/build_china.py`). It is not an officially reviewed map, and Natural Earth draws nine dashes in the South China Sea. On the world map, borders are Natural Earth's default (de facto) ones. The maps are here to mark where someone has been, nothing more.
+
+---
+
+# 我们去过的地方
+
+一张记录去过哪里的地图：世界按国家、美国按州、中国按省。去过的地方是彩色的，其余是金色。点开一个地方，能看到每次去的年份和月份、看了什么，有视频的带链接。
+
+线上：https://yizhouyu.dev/scratch-map/
+
+纯静态页面：只有 HTML、CSS 和 JavaScript，不用构建、不用服务器、不用任何密钥。中英文、深浅色、手机上也能用。
+
+## 三步变成你自己的
+
+1. **复制。** 点这个页面顶部的 **Use this template**，建一个你自己的仓库。
+2. **填上你的行程。** 用 `visited.example.js` 覆盖 `visited.js`，把里面的行换成你自己的（在 GitHub 网页上就能改）。一趟旅行一行：
+
+   ```js
+   { when: '2024-05', where: ['JPN'], zh: '东京、京都', en: 'Tokyo, Kyoto' },
+   ```
+
+3. **打开 Pages。** 在你的仓库里：Settings → Pages → Source 选 **GitHub Actions**。之后每次推送，一两分钟内地图就会发布到 `https://<你>.github.io/<仓库名>/`。
+
+然后把文字改成你自己的：标题和所有文字在 `i18n.js`（页面里写的是「我们」「我」「太太」，按你的情况改），网址、标题和链接预览的描述在 `index.html` 开头。`index.html` 里的统计代码只在作者的域名上加载，删掉即可。
+
+每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
+
+地图数据的来源和许可见上面的 "Map data"。中国图的轮廓按中国的画法（Natural Earth 的中国视角版本），不是经过审图的官方地图。
