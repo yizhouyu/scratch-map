@@ -1,5 +1,7 @@
 # Where we've been
 
+[中文说明在下面](#我们去过的地方)
+
 A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour, the rest is gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one.
 
 Live: https://yizhouyu.dev/trip/
