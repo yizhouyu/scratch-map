@@ -79,3 +79,12 @@ test('Illinois: each of us has been, no date, no invented place, no name for the
   const w = rows.find(r => r.who === 'wife'); assert.equal(w.when, ''); assert.equal(w.zh, ''); assert.equal(w.en, ''); assert.ok(!w.vlog && !w.about);
   assert.ok(!/Helen/i.test(JSON.stringify(TRIPS)));
 });
+
+// ---- the page as a template
+test('index.html names no address of its own: no noindex, no canonical, no og:url or picture address outside the site:head block', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), head = html.slice(0, html.indexOf('</head>'));
+  const outside = head.replace(/<!-- site:head[\s\S]*?<!-- \/site:head -->/, '');
+  assert.ok(head.includes('<!-- site:head') && head.includes('<!-- /site:head -->'), 'the block is there');
+  assert.ok(!/noindex|rel="canonical"|og:url|og:image|twitter:image|twitter:site|og:site_name/.test(outside), 'an address of the author is outside the block');
+  assert.ok(!/<(meta|link)[^>]*yizhouyu\.dev/.test(head), 'a meta or link tag names yizhouyu.dev');
+});
