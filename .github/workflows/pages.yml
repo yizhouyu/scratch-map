@@ -25,8 +25,9 @@ jobs:
       - name: Collect the page
         run: |
           mkdir _site
-          cp index.html style.css app.js map.js geo.js i18n.js visited.js cover.jpg _site/
+          cp index.html style.css app.js map.js geo.js i18n.js mine.js visited.js cover.jpg cover-make.jpg _site/
           cp -r data _site/data
+          cp -r make _site/make
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
