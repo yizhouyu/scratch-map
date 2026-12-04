@@ -88,3 +88,8 @@ test('index.html names no address of its own: no noindex, no canonical, no og:ur
   assert.ok(!/noindex|rel="canonical"|og:url|og:image|twitter:image|twitter:site|og:site_name/.test(outside), 'an address of the author is outside the block');
   assert.ok(!/<(meta|link)[^>]*yizhouyu\.dev/.test(head), 'a meta or link tag names yizhouyu.dev');
 });
+
+test('site.js ships with counting and the credit off, so a copy sends nothing to anybody and carries no name', async () => {
+  const { SITE } = await import('../site.js');
+  assert.equal(SITE.analytics, null); assert.equal(SITE.credit, null); assert.equal(SITE.shareX, true);
+});
