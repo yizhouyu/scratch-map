@@ -11,12 +11,12 @@ import hashlib, os, re, sys
 
 args = [a for a in sys.argv[1:] if a != "--check"]
 D = os.path.abspath(args[0]) if args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["index.html", "style.css", "app.js", "map.js", "geo.js", "i18n.js", "visited.js",
+FILES = ["index.html", "style.css", "app.js", "map.js", "geo.js", "i18n.js", "mine.js", "visited.js",
          "data/world.json", "data/places.json", "data/us-states.json", "data/cn-provinces.json", "data/capitals.json"]
 STAMP = re.compile(rb"\?v=[0-9a-f]{8}")
 REFS = {  # file -> the references inside it that carry the stamp
     "index.html": [r'(href="style\.css)(?:\?v=[0-9a-f]{8})?(")', r'(src="app\.js)(?:\?v=[0-9a-f]{8})?(")'],
-    "app.js": [r"(from '\./(?:visited|i18n|geo|map)\.js)(?:\?v=[0-9a-f]{8})?(')", r"('data/[a-z-]+\.json)(?:\?v=[0-9a-f]{8})?(')"],
+    "app.js": [r"(from '\./(?:visited|i18n|geo|map|mine)\.js)(?:\?v=[0-9a-f]{8})?(')", r"('data/[a-z-]+\.json)(?:\?v=[0-9a-f]{8})?(')"],
 }
 h = hashlib.md5()
 for f in FILES:

@@ -10,6 +10,12 @@ Live: https://yizhouyu.dev/trip/
 
 It is a static page: plain HTML, CSS and JavaScript, no build step, no server, no API keys. English and Chinese, light and dark, works on a phone.
 
+## Make one in the browser, no code
+
+Anyone can make their own map on the page itself: open `/trip/make/` (or "Make your own map" under the list), tap the places you have been to (each tap: me → the other one → both → not yet; small places are in a searchable list), choose one person or two and type your names. The world map, the US states and the Chinese provinces all work the same way. Then copy the link, save a picture (1200×630, for posting) or post it to X.
+
+The whole map is in the link, after the `#` (`/trip/make/#m=1.<world>.<US>.<China>&a=<name>&b=<name>`: two bits a place, three places to a character), so it never reaches a server or the analytics; the map you are working on is kept in your browser. Nothing is uploaded and there is no sign-in. Whoever opens the link sees the map read-only, with buttons to make their own or to start from this one. `make/index.html` is only there for the link preview (`cover-make.jpg`); it sends the browser on to the map. Opening the page without a `#` still shows the map of `visited.js`, as before.
+
 ## Make it yours
 
 1. **Copy it.** Press **Use this template** at the top of this page and create your own repository.
@@ -23,7 +29,7 @@ It is a static page: plain HTML, CSS and JavaScript, no build step, no server, n
 
 **Search engines and link previews.** The page ships indexable, with no `noindex`, no canonical address and no picture address for link previews, so that a copy never points anybody at somebody else's site. Everything that names the address of your page goes between the `<!-- site:head` and `<!-- /site:head -->` comments in `index.html` (a canonical link, `og:url`, `og:image`, `twitter:card`; the comment shows an example). If you do not want the page indexed, add `<meta name="robots" content="noindex">` there.
 
-Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it. The small "Make your own map" link under the list points back to this repository; keep it or delete it (`#src` in `index.html`).
+Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it (it also holds `window.SITE`: the handle added to posts on X and the address printed on saved pictures; without it there is no handle and the picture shows your own address). The small "Make your own map" link under the list (`#src` in `index.html`) opens the maker; keep it or delete it. The maker's share address `make/index.html` has a `site:head` block of its own, for its link preview (`cover-make.jpg`).
 
 To look at it on your computer: `python3 -m http.server 8000`, then open http://localhost:8000/.
 
@@ -57,8 +63,8 @@ Everything else (counts, percentages, colours, the list, all three maps) is work
 No build, no dependencies for the page; the checks use Node 20+ only.
 
 ```
-node --test tests/data.test.mjs                      # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"
-npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked, the card and the bar, one colour for both of us
+node --test tests/data.test.mjs tests/mine.test.mjs  # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"; the share link format of "make your own" (frozen order, round trip, names as plain text)
+npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked or marked, the card and the bar, one colour for both of us, making a map, its link, picture and post
 ```
 
 ## Colours
@@ -73,6 +79,8 @@ Every colour on the page and on the map is a CSS variable at the top of `style.c
 | `visited.js` | Your trips. The only file you need to edit. |
 | `i18n.js` | Every word on the page, Chinese and English. |
 | `app.js` | State, the list, the numbers. |
+| `mine.js` | Making your own map in the browser: the link format, the draft, the picture to save. |
+| `make/` | The share address of a visitor's map, with its own link preview (`cover-make.jpg`). |
 | `map.js` | The map: pan, zoom, tap, and the reveal animation. |
 | `geo.js` | Decoding the map files and the projections. |
 | `data/` | Base maps and the country list. |
@@ -113,6 +121,12 @@ About the map of China: the outline follows the way China draws its own borders,
 线上：https://yizhouyu.dev/trip/
 
 纯静态页面：只有 HTML、CSS 和 JavaScript，不用构建、不用服务器、不用任何密钥。中英文、深浅色、手机上也能用。
+
+## 不写代码，在网页上做一张
+
+打开 `/trip/make/`（或者名单下面的「做一张自己的」），点地图上去过的地方（每点一下：我 → 另一半 → 都去过 → 没去过；小地方在可搜索的名单里找），选一个人还是两个人，填上名字。世界、美国各州、中国各省三张图都一样。做好以后可以复制链接、存图（1200×630 横图，适合发帖）、发到 X。
+
+整张图都在链接 `#` 后面，不会发给服务器，也不会进统计；正在做的那张存在你自己的浏览器里。什么都不上传，不用登录。别人打开链接看到的是只读的图，上面有「做一张自己的」和「在这张基础上改」。不带 `#` 打开页面，仍然是 `visited.js` 里的那张图。
 
 ## 三步变成你自己的
 
