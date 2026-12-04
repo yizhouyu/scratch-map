@@ -96,7 +96,7 @@ The code is under the MIT licence (`LICENSE`). The files in `data/` come from th
 Capitals on the world map (`data/capitals.json`, rebuilt by `python3 tools/build_capitals.py`):
 
 - Every country has the capital it names itself. Where the work is split between cities, each gets a star and the card says what it does: South Africa (Pretoria, Cape Town, Bloemfontein), Bolivia, Sri Lanka, Eswatini, Côte d'Ivoire, Burundi, Benin, the Netherlands, Malaysia, Yemen.
-- Israel shows Jerusalem, as Natural Earth and most atlases do. Palestine and Nauru show only the seat of government (Ramallah, Yaren), worded as such, because neither names an agreed capital; Western Sahara shows none.
+- Israel shows Jerusalem, as Natural Earth and most atlases do, with "disputed" (有争议) in brackets and nothing more. Palestine and Nauru show only the seat of government (Ramallah, Yaren), worded as such, because neither names an agreed capital; Western Sahara shows none.
 - Vatican City, Monaco and Singapore are city-states: the card says so and the map adds no second mark.
 - Territories that are their own shape on the map (Greenland, Bermuda, Guam…) show their capital as a "首府" (in English still "Capital"). Hong Kong, Macao, Taiwan, Puerto Rico and the US Virgin Islands are drawn as part of China and the United States, so they have none of their own.
 

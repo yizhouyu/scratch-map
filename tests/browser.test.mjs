@@ -69,8 +69,8 @@ for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
 
 test('the capital of the country that was picked is named, with several when there are several (the card says what each does, the bar over the list is brief)', { skip }, async () => {
   const want = {
-    en: { BRA: ['Capital', 'Brasília'], ZAF: ['Capitals', 'Pretoria · Cape Town · Bloemfontein'], BOL: ['Sucre · La Paz'], NLD: ['Capitals', 'Amsterdam', 'The Hague (seat of government)'], SGP: ['Capital', 'Singapore (city-state)'], PSE: ['Seat of government', 'Ramallah'], GRL: ['Capital', 'Nuuk'], CAN: ['Capital', 'Ottawa'], MEX: ['Mexico City'] },
-    zh: { BRA: ['首都', '巴西利亚'], ZAF: ['首都', '比勒陀利亚 · 开普敦 · 布隆方丹'], NLD: ['首都', '阿姆斯特丹', '海牙（政府所在地）'], SGP: ['新加坡（城邦）'], PSE: ['政府所在地', '拉姆安拉'], GRL: ['首府', '努克'], VAT: ['梵蒂冈城（城邦）'] },
+    en: { BRA: ['Capital', 'Brasília'], ZAF: ['Capitals', 'Pretoria · Cape Town · Bloemfontein'], BOL: ['Sucre · La Paz'], NLD: ['Capitals', 'Amsterdam', 'The Hague (seat of government)'], SGP: ['Capital', 'Singapore (city-state)'], PSE: ['Seat of government', 'Ramallah'], ISR: ['Capital', 'Jerusalem (disputed)'], GRL: ['Capital', 'Nuuk'], CAN: ['Capital', 'Ottawa'], MEX: ['Mexico City'] },
+    zh: { BRA: ['首都', '巴西利亚'], ZAF: ['首都', '比勒陀利亚 · 开普敦 · 布隆方丹'], NLD: ['首都', '阿姆斯特丹', '海牙（政府所在地）'], SGP: ['新加坡（城邦）'], PSE: ['政府所在地', '拉姆安拉'], ISR: ['首都', '耶路撒冷（有争议）'], GRL: ['首府', '努克'], VAT: ['梵蒂冈城（城邦）'] },
   };
   for (const lang of ['en', 'zh']) for (const [id, parts] of Object.entries(want[lang])) {
     const { page, ctx } = await open(DESKTOP, `lang=${lang}&sel=${id}`);

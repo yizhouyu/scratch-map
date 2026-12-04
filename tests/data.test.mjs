@@ -44,6 +44,11 @@ test('every capital lies on its country (or within 60 km of its shape: small isl
 test('city-states are marked, and nothing else is', () => {
   assert.deepEqual(Object.keys(caps).filter(k => caps[k].k === 'self').sort(), ['MCO', 'SGP', 'VAT']);
 });
+test('Israel: Jerusalem, marked disputed in both languages, and nothing else said; Palestine stays the seat of government', () => {
+  assert.deepEqual(caps.ISR.c.map(c => [c.en, c.zh, c.r.en, c.r.zh]), [['Jerusalem', '耶路撒冷', 'disputed', '有争议']]);
+  assert.equal(caps.ISR.k, undefined);
+  assert.deepEqual(caps.PSE.c.map(c => [c.en, c.r]), [['Ramallah', undefined]]); assert.equal(caps.PSE.k, 'seat');
+});
 test('the multi-capital countries named in the notes', () => {
   const n = id => caps[id].c.map(c => c.en);
   assert.deepEqual(n('ZAF'), ['Pretoria', 'Cape Town', 'Bloemfontein']);

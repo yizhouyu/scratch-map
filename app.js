@@ -270,8 +270,8 @@ function card() {
 }
 // The capital line of a card: "★ Capital · Warsaw". Several capitals say what each does; a city-state says that it is one.
 const paren = s => S.lang === 'zh' ? '（' + s + '）' : ' (' + s + ')';
-function capLine(f, brief) { // brief: the names only (the bar over the list is one line; the map labels say what each capital does)
-  const k = f.cap, names = k.list.map(c => c[S.lang] + (c.r && !brief ? paren(c.r[S.lang]) : '')).join(' · ');
+function capLine(f, brief) { // brief: with several capitals, the names only (the bar over the list is one line; the map labels say what each does)
+  const k = f.cap, names = k.list.map(c => c[S.lang] + (c.r && !(brief && k.list.length > 1) ? paren(c.r[S.lang]) : '')).join(' · ');
   return '★ ' + t.capital(S.view, k.kind, k.list.length) + ' · ' + names + (k.self ? paren(t.cityState) : '');
 }
 let tall = false;

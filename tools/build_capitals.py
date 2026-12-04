@@ -19,7 +19,7 @@ Row:  CODE: (kind, [city, ...])        kind '' a capital | 'terr' a territory's 
 Special cases, as decided:
   * More than one capital, by law or in practice: South Africa, Bolivia, Sri Lanka, Eswatini, Cote d'Ivoire, Burundi,
     Benin, the Netherlands, Malaysia, Yemen. Each city gets a star, with what it does in brackets.
-  * No official capital, or a disputed one: Israel (Jerusalem, as Natural Earth and most atlases have it); Palestine and
+  * No official capital, or a disputed one: Israel (Jerusalem, as Natural Earth and most atlases have it, with "disputed" in brackets and nothing more); Palestine and
     Nauru show their seat of government only; Western Sahara and the shapes with no permanent population show none.
   * City-states (the capital is the country itself): Vatican City, Monaco, Singapore. The card says so; the map marks
     nothing extra, because the dot already is the place.
@@ -118,7 +118,7 @@ C = {
     "IRN": ("", [("Tehran", "德黑兰")]),
     "IRQ": ("", [("Baghdad", "巴格达")]),
     "IRL": ("", [("Dublin", "都柏林")]),
-    "ISR": ("", [("Jerusalem", "耶路撒冷")]),
+    "ISR": ("", [("Jerusalem", "耶路撒冷", None, ("disputed", "有争议"))]),
     "ITA": ("", [("Rome", "罗马")]),
     "JAM": ("", [("Kingston", "金斯敦", "Kingston", None, None, "JAM")]),
     "JPN": ("", [("Tokyo", "东京")]),
