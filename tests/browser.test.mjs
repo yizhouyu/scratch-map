@@ -27,6 +27,7 @@ test.after(async () => { if (browser) await browser.close(); server.close(); });
 
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+const SHORT = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }; // a small phone upright, or an in-app browser with its bars
 async function open(opts, q) {
   const ctx = await browser.newContext(opts), page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -48,7 +49,7 @@ const spot = (page, id) => page.evaluate(id => { // a point inside the shape of 
 }, id);
 const pick = async (page, touch, id) => { const p = await spot(page, id); if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(700); };
 
-for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE], ['short phone', SHORT]]) {
   const touch = !!opts.hasTouch;
   test(`${name}: picking and dropping a country moves nothing on the page`, { skip }, async () => {
     for (const lang of ['en', 'zh']) {
@@ -109,6 +110,9 @@ test('the words on the page: English has no Chinese, Chinese has no English sent
     const where = `${lang} [${q}]`, strip = s => s.replace(/https?:\/\/\S+/g, '');
     assert.ok(!/scratch|刮/i.test(all.whole + all.attrs), where + ': scratch / 刮');
     assert.ok(!/Helen/i.test(all.whole), where + ': a name');
+    const meta = await page.evaluate(() => [document.title, ...['meta[name=description]', 'meta[property="og:title"]', 'meta[property="og:description"]'].map(s => document.querySelector(s).content)].join('\n'));
+    if (lang === 'en') assert.ok(!/[\u3400-\u9fff]/.test(meta), where + ': Chinese in the title or description of the English page: ' + meta);
+    else assert.ok(!/[A-Za-z]{3,}/.test(meta), where + ': English in the title or description of the Chinese page: ' + meta);
     if (lang === 'en') assert.ok(!/[㐀-鿿]/.test((all.chrome + all.attrs).replace('中文', '')), where + ': Chinese in the English page');
     else {
       const ok = ['EN', 'localhost', 'vlog', 'Natural', 'Earth', 'world-atlas', 'flag-icons', 'CLDR', 'Unicode', 'GitHub'];
@@ -151,4 +155,114 @@ test('Illinois is one of the places both of us have been, in the one both-colour
   assert.ok(/Both been, on separate trips/.test(card) && /Chicago/.test(card), card);
   assert.ok(!/\b(19|20)\d\d\b/.test(card), 'no date: ' + card);
   await ctx.close();
+});
+
+test('the hint over the list is never cut with an ellipsis, on a computer or a phone, in either language', { skip }, async () => {
+  for (const opts of [DESKTOP, { viewport: { width: 1440, height: 900 } }, PHONE, SHORT, { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }]) for (const lang of ['en', 'zh']) {
+    const { page, ctx } = await open(opts, 'lang=' + lang);
+    const r = await page.evaluate(() => { const e = document.querySelector('#pick .hint'); return [e.scrollWidth, e.clientWidth, e.textContent]; });
+    assert.ok(r[0] <= r[1] + 1, `${opts.viewport.width}x${opts.viewport.height} ${lang}: "${r[2]}" is cut (${r[0]} > ${r[1]})`);
+    await ctx.close();
+  }
+});
+
+test('switching a person off: that person\'s item in the key goes to 0 and fades', { skip }, async () => {
+  const { page, ctx } = await open(DESKTOP, 'lang=en');
+  const read = () => page.evaluate(() => [...document.querySelectorAll('#legend button.lg')].map(b => [b.className.includes('off'), b.querySelector('b').textContent]));
+  const before = await read(); assert.ok(Number(before[2][1]) > 0 && !before[2][0]);
+  await page.click('#p-wife'); await page.waitForTimeout(300);
+  const after = await read();
+  assert.equal(after[2][1], '0'); assert.ok(after[2][0], 'the wife item fades'); assert.equal(after[0][1], before[0][1], 'both of us is unchanged'); assert.ok(!after[1][0]);
+  await ctx.close();
+});
+
+test('phone: the head of the card stays at the top while the card scrolls, so it can be closed from anywhere', { skip }, async () => {
+  const { page, ctx } = await open(PHONE, 'lang=en&sel=USA');
+  await page.evaluate(() => { const b = document.querySelector('#card .go.all'); if (b) b.click(); }); await page.waitForTimeout(300);
+  const r = await page.evaluate(async () => {
+    const c = document.querySelector('#card'); c.scrollTop = 400; await new Promise(r => setTimeout(r, 100));
+    const h = document.querySelector('#card .ch').getBoundingClientRect(), cr = c.getBoundingClientRect(), x = document.querySelector('#card .x').getBoundingClientRect();
+    return { scrolled: c.scrollTop, headTop: h.top - cr.top, closeTop: x.top - cr.top, more: c.scrollHeight > c.clientHeight };
+  });
+  assert.ok(r.more && r.scrolled > 100, 'the card scrolls: ' + JSON.stringify(r));
+  assert.ok(Math.abs(r.headTop) <= 1 && r.closeTop >= 0 && r.closeTop < 30, 'the head, with the close button, is at the top of the card: ' + JSON.stringify(r));
+  await ctx.close();
+});
+
+test('short phone: the map is a third of the screen, the head is small, the list shows; the year list is 16px', { skip }, async () => {
+  for (const lang of ['en', 'zh']) for (const v of ['world', 'us', 'cn']) {
+    const { page, ctx } = await open(SHORT, `lang=${lang}&v=${v}`);
+    const r = await page.evaluate(() => {
+      const g = s => document.querySelector(s).getBoundingClientRect(), lh = s => parseFloat(getComputedStyle(document.querySelector(s)).lineHeight);
+      return { map: g('#stage').height - g('#legend').height, vh: innerHeight, title: g('#h').height / lh('#h'), sub: g('#sub').height / lh('#sub'), listTop: g('#pick').top, yearFont: parseFloat(getComputedStyle(document.querySelector('#year')).fontSize) };
+    });
+    const w = `${lang} ${v} ${JSON.stringify(r)}`;
+    assert.ok(r.map >= r.vh / 3 - 1, 'map under a third: ' + w); assert.ok(r.title <= 2.05, 'title over two lines: ' + w); assert.ok(r.sub <= 2.05, 'sentence over two lines: ' + w);
+    assert.ok(r.listTop < r.vh - 60, 'the list is not on the first screen: ' + w); assert.ok(r.yearFont >= 16, 'year font: ' + w);
+    await ctx.close();
+  }
+});
+
+test('phone: Washington DC can be tapped on the whole map of the United States; Maryland still opens Maryland', { skip }, async () => {
+  const { page, ctx } = await open(PHONE, 'lang=en&v=us');
+  const p = await spot(page, 'US-DC');
+  for (const [dx, dy, want] of [[0, 0, 'US-DC'], [2, 3, 'US-DC'], [-3, -3, 'US-DC'], [-14, -4, 'US-MD']]) {
+    await page.evaluate(() => window.__been.select(null)); await page.touchscreen.tap(p.x + dx, p.y + dy); await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.__been.S.sel), want, `tap ${dx},${dy}`);
+  }
+  await ctx.close();
+});
+
+test('world map: a tap inside a country opens that country, not a little dot on top of it (Italy, not the Vatican)', { skip }, async () => {
+  let tried = 0;
+  for (const opts of [DESKTOP, PHONE]) {
+    const { page, ctx } = await open(opts, 'lang=en');
+    const r = await page.evaluate(() => {
+      const { scenes, map } = window.__been, st = map.state(), b = document.querySelector('#map').getBoundingClientRect(), c = document.querySelector('#map').getContext('2d'), v = scenes.world.byPid.get('VAT');
+      const inItaly = (x, y) => { const f = scenes.world.byPid.get('ITA'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); const o = c.isPointInPath(f.path, (x - b.x - st.tx) / st.k, (y - b.y - st.ty) / st.k); c.restore(); return o; };
+      const cx = b.x + v.c[0] * st.k + st.tx, cy = b.y + v.c[1] * st.k + st.ty;
+      for (const [dx, dy] of [[4, -2], [-4, -2], [4, 2], [-4, 2], [6, -3], [-6, -3], [5, 4], [-5, 4], [0, -6], [0, 6], [7, 0], [-7, 0]]) if (inItaly(cx + dx, cy + dy)) return [cx + dx, cy + dy];
+      return null;
+    });
+    if (r) { // a point on Italy a few pixels from the Vatican's dot
+      tried++;
+      if (opts.hasTouch) await page.touchscreen.tap(r[0], r[1]); else await page.mouse.click(r[0], r[1]);
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => window.__been.S.sel), 'ITA');
+    }
+    await ctx.close();
+  }
+  assert.ok(tried > 0, 'no point on Italy near the Vatican to try');
+});
+
+test('a state\'s capital always has its name (New York, Hebei)', { skip }, async () => {
+  for (const [q, id] of [['v=us', 'US-NY'], ['v=cn', 'CN-HE']]) {
+    const { page, ctx } = await open(DESKTOP, `lang=en&${q}&sel=${id}`);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => window.__been.map.state().capSpot.filter(Boolean).length), 1, id + ': the capital has a name');
+    await ctx.close();
+  }
+});
+
+test('a sentence never says that 0 of something', { skip }, async () => {
+  const { page, ctx } = await open(DESKTOP, 'lang=zh');
+  const bad = await page.evaluate(async () => {
+    const { S } = window.__been, out = [], sel = document.querySelector('#year'), wait = ms => new Promise(r => setTimeout(r, ms));
+    for (const lang of ['zh', 'en']) {
+      if (document.querySelector('#lang').textContent === (lang === 'zh' ? 'EN' : '中文')) { /* already in this language */ } else document.querySelector('#lang').click();
+      for (const v of ['world', 'us', 'cn']) {
+        document.querySelector('#t-' + v).click(); await wait(60);
+        for (const y of [...document.querySelectorAll('#year option')].map(o => o.value)) for (const who of ['both', 'me', 'wife']) {
+          if (who === 'me') { if (!S.me) document.querySelector('#p-me').click(); if (S.wife) document.querySelector('#p-wife').click(); }
+          else if (who === 'wife') { if (!S.wife) document.querySelector('#p-wife').click(); if (S.me) document.querySelector('#p-me').click(); }
+          else { if (!S.me) document.querySelector('#p-me').click(); if (!S.wife) document.querySelector('#p-wife').click(); }
+          sel.value = y; sel.dispatchEvent(new Event('change')); await wait(20);
+          const t = document.querySelector('#sub').textContent;
+          if (/其中 0 个|only me 0|只有我 0|只有太太 0|only my wife 0|been to 0 of|both of us 0|两人都去过 0 个/.test(t)) out.push([lang, v, y, who, t].join(' | '));
+        }
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []); await ctx.close();
 });
