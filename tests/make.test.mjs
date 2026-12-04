@@ -187,7 +187,8 @@ test('the share address: /make/ starts a map, /make/#m=… opens one; its link p
   await go(SHARED);
   assert.equal(await page.evaluate(() => window.__been.MODE + ' ' + window.__been.mine().marks.get('FRA')), 'view 1');
   const html = await readFile(join(ROOT, 'make/index.html'), 'utf8');
-  assert.match(html, /og:image" content="[^"]+\/cover-make\.jpg"/);
+  assert.match(html, /<!-- site:head[\s\S]*cover-make\.jpg[\s\S]*<!-- \/site:head -->/, 'a site:head block, as in index.html, for the address of the general preview picture');
+  assert.ok(!/<meta[^>]+content="https?:/.test(html.replace(/<!-- site:head[\s\S]*?<!-- \/site:head -->/, '')), 'the template names no address of its own');
   const jpg = await readFile(join(ROOT, 'cover-make.jpg')), sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
   assert.deepEqual([jpg.readUInt16BE(sof + 7), jpg.readUInt16BE(sof + 5)], [1200, 630]);
   assert.deepEqual(errors, []); await ctx.close();
