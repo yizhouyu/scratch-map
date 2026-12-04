@@ -64,7 +64,7 @@ test('the English interface has no Chinese characters', () => {
   for (const s of walk(T.en)) assert.ok(!han.test(s), s.slice(0, 60));
 });
 test('the Chinese interface has no English sentences', () => {
-  for (const s of walk(T.zh).filter(s => !/undefined|NaN/.test(s))) { const w = strip(s).match(/[A-Za-z][A-Za-z']+/g) || []; assert.ok(w.every(x => ['EN', 'US', 'DC', 'km', 'world', 'terr', 'seat', 'us', 'cn', 'vlog'] /* the sample arguments, and the word vlog */.includes(x)), s.slice(0, 60) + ' → ' + w); }
+  for (const s of walk(T.zh).filter(s => !/undefined|NaN/.test(s))) { const w = strip(s).match(/[A-Za-z][A-Za-z']+/g) || []; assert.ok(w.every(x => ['EN', 'US', 'DC', 'km', 'world', 'terr', 'seat', 'us', 'cn', 'vlog', 'GitHub', 'png'] /* the sample arguments, the word vlog, GitHub (where the developer link goes) and the .png of a file name */.includes(x)), s.slice(0, 60) + ' → ' + w); }
 });
 test('no word of the page says scratch or 刮', () => {
   const all = [...walk(T.en), ...walk(T.zh), JSON.stringify(caps)];

@@ -63,8 +63,8 @@ Everything else (counts, percentages, colours, the list, all three maps) is work
 No build, no dependencies for the page; the checks use Node 20+ only.
 
 ```
-node --test tests/data.test.mjs                      # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"
-npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked, the card and the bar, one colour for both of us
+node --test tests/data.test.mjs tests/mine.test.mjs  # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"; the share link format of "make your own" (frozen order, round trip, names as plain text)
+npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked or marked, the card and the bar, one colour for both of us, making a map, its link, picture and post
 ```
 
 ## Colours
