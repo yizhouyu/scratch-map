@@ -1,0 +1,154 @@
+// Checks in a real browser:  npm i --no-save playwright-core   (once; it uses the Chrome that is installed)  then  node --test tests/*.test.mjs
+// Skipped when playwright-core or Chrome is not there.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+let chromium = null;
+try { ({ chromium } = await import('playwright-core')); } catch (e) { }
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const server = http.createServer(async (req, res) => {
+  try {
+    const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    const b = await readFile(join(ROOT, p === '/' ? 'index.html' : p));
+    res.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b);
+  } catch (e) { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + server.address().port + '/index.html';
+let browser = null;
+if (chromium) { try { browser = await chromium.launch({ channel: 'chrome' }); } catch (e) { try { browser = await chromium.launch(); } catch (e2) { } } }
+const skip = browser ? false : 'playwright-core or Chrome is not available';
+test.after(async () => { if (browser) await browser.close(); server.close(); });
+
+const DESKTOP = { viewport: { width: 1280, height: 800 } };
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+async function open(opts, q) {
+  const ctx = await browser.newContext(opts), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_/.test(m.text())) errors.push(m.text()); });
+  await page.goto(base + '?still=1&theme=light&' + q);
+  await page.waitForFunction(() => window.__been && document.querySelector('#load').hidden);
+  await page.waitForTimeout(300);
+  return { page, ctx, errors };
+}
+// where everything is: nothing may move when a place is picked or dropped (the card is the only thing that comes and goes)
+const layout = page => page.evaluate(() => {
+  const q = n => Math.round(n * 10) / 10;
+  const r = s => [...document.querySelectorAll(s)].slice(0, 14).map(e => { const b = e.getBoundingClientRect(); return [s, q(b.x), q(b.y), q(b.width), q(b.height)].join(' '); });
+  return { boxes: ['#top', '#head', '#stage', '#side', '#pick', '#legend', '#zoom', '#list li', '#list li button'].flatMap(r), scroll: [scrollX, scrollY, document.documentElement.scrollHeight, document.documentElement.scrollWidth] };
+});
+const spot = (page, id) => page.evaluate(id => { // a point inside the shape of a place, in page pixels
+  const { scenes, S, map } = window.__been, f = scenes[S.view].byPid.get(id), st = map.state(), b = document.querySelector('#map').getBoundingClientRect();
+  return { x: b.x + f.c[0] * st.k + st.tx, y: b.y + f.c[1] * st.k + st.ty };
+}, id);
+const pick = async (page, touch, id) => { const p = await spot(page, id); if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(700); };
+
+for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
+  const touch = !!opts.hasTouch;
+  test(`${name}: picking and dropping a country moves nothing on the page`, { skip }, async () => {
+    for (const lang of ['en', 'zh']) {
+      const { page, ctx, errors } = await open(opts, 'lang=' + lang);
+      for (const id of ['BRA', 'CAN', 'ZAF']) {
+        const before = await layout(page);
+        await pick(page, touch, id);
+        assert.equal(await page.evaluate(() => window.__been.S.sel), id, 'picked ' + id);
+        await page.waitForTimeout(900); // the map flies to it
+        assert.deepEqual(await layout(page), before, `${lang} ${id}: the page moved when it was picked`);
+        await page.evaluate(() => window.__been.select(null)); await page.waitForTimeout(900);
+        assert.deepEqual(await layout(page), before, `${lang} ${id}: the page moved when it was dropped`);
+      }
+      assert.deepEqual(errors, []); await ctx.close();
+    }
+  });
+}
+
+test('the capital of the country that was picked is named, with several when there are several (the card says what each does, the bar over the list is brief)', { skip }, async () => {
+  const want = {
+    en: { BRA: ['Capital', 'Brasília'], ZAF: ['Capitals', 'Pretoria · Cape Town · Bloemfontein'], BOL: ['Sucre · La Paz'], NLD: ['Capitals', 'Amsterdam', 'The Hague (seat of government)'], SGP: ['Capital', 'Singapore (city-state)'], PSE: ['Seat of government', 'Ramallah'], GRL: ['Capital', 'Nuuk'], CAN: ['Capital', 'Ottawa'], MEX: ['Mexico City'] },
+    zh: { BRA: ['首都', '巴西利亚'], ZAF: ['首都', '比勒陀利亚 · 开普敦 · 布隆方丹'], NLD: ['首都', '阿姆斯特丹', '海牙（政府所在地）'], SGP: ['新加坡（城邦）'], PSE: ['政府所在地', '拉姆安拉'], GRL: ['首府', '努克'], VAT: ['梵蒂冈城（城邦）'] },
+  };
+  for (const lang of ['en', 'zh']) for (const [id, parts] of Object.entries(want[lang])) {
+    const { page, ctx } = await open(DESKTOP, `lang=${lang}&sel=${id}`);
+    const text = await page.evaluate(() => (document.querySelector('#card:not([hidden])') || document.querySelector('#pick')).innerText);
+    for (const p of parts) assert.ok(text.includes(p), `${lang} ${id}: "${p}" not in "${text}"`);
+    await ctx.close();
+  }
+});
+
+test('every country and territory can be opened and gets a star and a name for each capital', { skip }, async () => {
+  const { page, ctx, errors } = await open(DESKTOP, 'lang=en');
+  const r = await page.evaluate(async () => {
+    const { scenes, select, map } = window.__been, bad = [];
+    let n = 0;
+    for (const f of scenes.world.feats) {
+      if (!f.cap) continue; n++;
+      select(f.pid || null, true, f); await new Promise(r => setTimeout(r, 30));
+      const st = map.state(), want = f.cap.self ? 0 : f.cap.list.length;
+      if (st.capSpot.length !== want) bad.push(f.name + ': ' + st.capSpot.length + ' of ' + want);
+    }
+    return { n, bad };
+  });
+  assert.ok(r.n > 200, 'countries with a capital: ' + r.n);
+  assert.deepEqual(r.bad, []); assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('the words on the page: English has no Chinese, Chinese has no English sentences, nothing says scratch or 刮, nothing is a placeholder', { skip }, async () => {
+  for (const q of ['', 'v=us', 'v=cn', 'sel=ZAF', 'v=us&sel=US-IL', 'sel=SGP']) for (const lang of ['en', 'zh']) {
+    const { page, ctx } = await open(DESKTOP, `lang=${lang}&${q}`);
+    await page.click('#aboutb'); await page.waitForTimeout(200);
+    const all = await page.evaluate(() => {
+      const attrs = [...document.querySelectorAll('[aria-label],[title],[alt]')].map(e => [e.getAttribute('aria-label'), e.title, e.getAttribute('alt')].filter(Boolean).join(' '));
+      const chrome = ['#top', '#head', '#legend', '#pick', '#card', '#aboutbody'].map(s => document.querySelector(s)).filter(Boolean).map(e => e.innerText).join('\n');
+      return { chrome, attrs: attrs.join('\n'), whole: document.body.innerText + '\n' + document.getElementById('aboutbody').innerText + '\n' + document.title };
+    });
+    const where = `${lang} [${q}]`, strip = s => s.replace(/https?:\/\/\S+/g, '');
+    assert.ok(!/scratch|刮/i.test(all.whole + all.attrs), where + ': scratch / 刮');
+    assert.ok(!/Helen/i.test(all.whole), where + ': a name');
+    if (lang === 'en') assert.ok(!/[㐀-鿿]/.test((all.chrome + all.attrs).replace('中文', '')), where + ': Chinese in the English page');
+    else {
+      const ok = ['EN', 'localhost', 'vlog', 'Natural', 'Earth', 'world-atlas', 'flag-icons', 'CLDR', 'Unicode', 'GitHub'];
+      assert.deepEqual((strip(all.chrome + '\n' + all.attrs).match(/[A-Za-z][A-Za-z'.-]+/g) || []).filter(x => !ok.includes(x)), [], where + ': English in the Chinese page');
+    }
+    assert.ok(!/暂无|未知|待定|N\/A|TBD|unknown|not known|\bnull\b|undefined|NaN/i.test(all.chrome), where + ': a placeholder');
+    await ctx.close();
+  }
+});
+
+test('Illinois is one of the places both of us have been, in the one both-colour, with no date and no place made up', { skip }, async () => {
+  const { page, ctx } = await open(DESKTOP, 'lang=en&v=us');
+  await page.waitForTimeout(1500); // the whole map of the United States, settled
+  const r = await page.evaluate(() => {
+    const { cur, scenes, map } = window.__been, both = getComputedStyle(document.documentElement).getPropertyValue('--w-both').trim();
+    const cv = document.querySelector('#map'), c2 = cv.getContext('2d', { willReadFrequently: true }), st = map.state(), dpr = cv.width / cv.clientWidth;
+    // the colour that fills most of a state: sampled on a grid of points inside its shape
+    const fill = id => {
+      const f = scenes.us.byPid.get(id), tally = {};
+      c2.save(); c2.setTransform(1, 0, 0, 1, 0, 0); // a point is tested in the shape's own units, as map.js does
+      for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) {
+        const mx = f.box[0] + (f.box[2] - f.box[0]) * (i + .5) / 40, my = f.box[1] + (f.box[3] - f.box[1]) * (j + .5) / 40;
+        if (!c2.isPointInPath(f.path, mx, my)) continue;
+        const d = c2.getImageData(Math.round((mx * st.k + st.tx) * dpr), Math.round((my * st.k + st.ty) * dpr), 1, 1).data, k = [d[0], d[1], d[2]].join(',');
+        tally[k] = (tally[k] || 0) + 1;
+      }
+      c2.restore();
+      return Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+    };
+    const sw = document.createElement('i'); sw.style.color = both; document.body.append(sw);
+    const rgb = getComputedStyle(sw).color.match(/\d+/g).slice(0, 3).join(','); sw.remove();
+    const other = { pid: 'US-NY' }; // New York: both of us, on a trip together
+    return { other: other && other.pid, kind: cur('US-IL').kind, rgb, il: fill('US-IL'), ny: other && fill(other.pid), il2: window.__been.select('US-IL') || [document.querySelector('#card').innerText, getComputedStyle(document.querySelector('#card .sw')).backgroundImage] };
+  });
+  assert.equal(r.kind, 'each');
+  assert.equal(r.il[0], r.rgb, 'Illinois is the both-colour'); assert.ok(r.other, 'no other both-state on the screen'); assert.equal(r.ny[0], r.rgb, r.other + ' is too');
+  assert.ok(r.il[1] > 100, 'one solid fill, not a pattern');
+  const [card, swatch] = r.il2;
+  assert.equal(swatch, 'none');
+  assert.ok(/Both been, on separate trips/.test(card) && /Chicago/.test(card), card);
+  assert.ok(!/\b(19|20)\d\d\b/.test(card), 'no date: ' + card);
+  await ctx.close();
+});

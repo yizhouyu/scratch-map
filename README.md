@@ -2,7 +2,7 @@
 
 [中文说明在下面](#我们去过的地方)
 
-A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour (one colour for places both of you have been to, one for each of you alone), the rest is pale gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one. Pick a year to see only that year.
+A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour (one colour for places both of you have been to, one for each of you alone), the rest is pale gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one; the map marks its capital with a star (every country, every US state and every Chinese province). Pick a year to see only that year.
 
 Live: https://yizhouyu.dev/trip/
 
@@ -50,6 +50,15 @@ A state or a province also lights up its country on the world map, so for the Un
 
 Everything else (counts, percentages, colours, the list, all three maps) is worked out from these rows.
 
+## Tests
+
+No build, no dependencies for the page; the checks use Node 20+ only.
+
+```
+node --test tests/data.test.mjs                      # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"
+npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked, the card and the bar, one colour for both of us
+```
+
 ## Colours
 
 Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife`. Change the values there and the map, the key and the list follow.
@@ -65,7 +74,8 @@ Every colour on the page and on the map is a CSS variable at the top of `style.c
 | `map.js` | The map: pan, zoom, tap, and the reveal animation. |
 | `geo.js` | Decoding the map files and the projections. |
 | `data/` | Base maps and the country list. |
-| `tools/` | Scripts that rebuilt the base maps, and `stamp.py` (below). |
+| `tools/` | Scripts that rebuilt the base maps and `data/capitals.json`, and `stamp.py` (below). |
+| `tests/` | Checks on the data, the words and the page (below). |
 
 The publish workflow runs `tools/stamp.py`, which adds a version stamp to every script, style and data reference, so that a visitor's browser never runs an old cached script against newer data. If you host the files another way, run `python3 tools/stamp.py` yourself before uploading.
 
@@ -81,6 +91,14 @@ The code is under the MIT licence (`LICENSE`). The files in `data/` come from th
 | `data/places.json` | ISO 3166-1 codes; Chinese and English names from [Unicode CLDR](https://cldr.unicode.org/) | Unicode License v3, © Unicode, Inc. |
 | `data/flags/*.svg` | [flag-icons](https://github.com/lipis/flag-icons) 7.2.3 | MIT licence, © 2013 Panayiotis Lipiridis |
 | capitals in `data/us-states.json` and `data/cn-provinces.json` | Natural Earth 1:10m populated places | Public domain |
+| `data/capitals.json` (capitals on the world map) | Coordinates from Natural Earth 1:10m populated places; which cities count as capitals, and the Chinese names, are written by hand in `tools/build_capitals.py`. A few small places that file lacks (Yaren, Gitega, the seats of some small territories) have hand-entered coordinates, accurate to about 0.01°. | Public domain (coordinates are facts; the selection and names are covered by this repository's MIT licence) |
+
+Capitals on the world map (`data/capitals.json`, rebuilt by `python3 tools/build_capitals.py`):
+
+- Every country has the capital it names itself. Where the work is split between cities, each gets a star and the card says what it does: South Africa (Pretoria, Cape Town, Bloemfontein), Bolivia, Sri Lanka, Eswatini, Côte d'Ivoire, Burundi, Benin, the Netherlands, Malaysia, Yemen.
+- Israel shows Jerusalem, as Natural Earth and most atlases do. Palestine and Nauru show only the seat of government (Ramallah, Yaren), worded as such, because neither names an agreed capital; Western Sahara shows none.
+- Vatican City, Monaco and Singapore are city-states: the card says so and the map adds no second mark.
+- Territories that are their own shape on the map (Greenland, Bermuda, Guam…) show their capital as a "首府" (in English still "Capital"). Hong Kong, Macao, Taiwan, Puerto Rico and the US Virgin Islands are drawn as part of China and the United States, so they have none of their own.
 
 About the map of China: the outline follows the way China draws its own borders, as Natural Earth records that point of view, and the lines between provinces come from Natural Earth's admin-1 data. Land that the outline has and the provinces file lacks is joined to the province next to it (`tools/build_china.py`). Hong Kong, Macao and Taiwan are province-level units on that map, and on the world map they are drawn as part of China. It is not an officially reviewed map, and Natural Earth draws nine dashes in the South China Sea. On the world map, borders are Natural Earth's default (de facto) ones. The maps are here to mark where someone has been, nothing more.
 
@@ -109,4 +127,4 @@ About the map of China: the outline follows the way China draws its own borders,
 
 每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
 
-地图数据的来源和许可见上面的 "Map data"。中国图的轮廓按中国的画法（Natural Earth 的中国视角版本），不是经过审图的官方地图。
+点一个国家、州或省，地图上会用星号标出首都、首府或省会（世界图的首都数据和特殊情况的处理见上面的 "Map data"；`tests/` 里有自动检查）。地图数据的来源和许可见上面的 "Map data"。中国图的轮廓按中国的画法（Natural Earth 的中国视角版本），不是经过审图的官方地图。

@@ -1,0 +1,76 @@
+// Checks on the data and the words (no browser, no dependencies):  node --test tests/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decodeWorld } from '../geo.js';
+import { T } from '../i18n.js';
+import { TRIPS } from '../visited.js';
+
+const json = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
+const caps = json('capitals.json'), places = json('places.json'), world = decodeWorld(json('world.json'));
+const han = /[㐀-鿿]/, latin = /[A-Za-z]/;
+
+// ---- capitals
+const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+const inside = (g, x, y) => g.polys.some(p => inRing(p[0], x, y) && !p.slice(1).some(h => inRing(h, x, y)));
+const km = (a, b) => { const R = Math.PI / 180, dx = (a[0] - b[0]) * Math.cos((a[1] + b[1]) / 2 * R), dy = a[1] - b[1]; return Math.hypot(dx, dy) * 111.2; };
+const near = (g, p) => Math.min(...g.polys.flatMap(q => q[0].map(v => km(v, p))));
+const shapeOf = id => { const p = places.find(x => x.id === id); return world.find(g => id === 'SOL' ? g.name === 'Somaliland' : id === 'CYN' ? g.name === 'N. Cyprus' : id === 'XKX' ? g.name === 'Kosovo' : p && g.key === p.n && g.polys.length); };
+
+test('every UN member state, the Vatican, Kosovo and Palestine have a capital', () => {
+  for (const p of places) if (p.un || ['VAT', 'XKX', 'PSE'].includes(p.id)) assert.ok(caps[p.id] && caps[p.id].c.length, p.id + ' has none');
+});
+test('places that are drawn as part of another country, and ones with no agreed capital, have none', () => {
+  for (const id of ['TWN', 'HKG', 'MAC', 'PRI', 'VIR', 'ESH', 'IOT', 'ATF']) assert.equal(caps[id], undefined, id);
+});
+test('every capital has a Chinese and an English name, and each is written in its own language only', () => {
+  for (const [id, o] of Object.entries(caps)) for (const c of o.c) {
+    assert.ok(c.zh && c.en && c.ll.length === 2, id);
+    assert.ok(han.test(c.zh) && !latin.test(c.zh), id + ' zh: ' + c.zh);
+    assert.ok(!han.test(c.en), id + ' en: ' + c.en);
+    if (c.r) { assert.ok(han.test(c.r.zh) && !latin.test(c.r.zh) && !han.test(c.r.en), id + ' role'); }
+    if (o.c.length > 1) assert.ok(o.c.some(x => x.r) || id === 'MYS' || id === 'NLD', id + ': several capitals say what each does');
+  }
+});
+test('every capital lies on its country (or within 60 km of its shape: small islands vanish at 1:50m)', () => {
+  const far = { PCN: 200, TCA: 70 }; // the 1:50m shapes leave out Pitcairn Island itself and Grand Turk
+  const bad = [];
+  for (const [id, o] of Object.entries(caps)) {
+    const g = shapeOf(id); if (!g) { assert.equal(id, 'TUV', id + ': no shape on the world map'); continue; } // Tuvalu is too small for the 1:50m map
+    for (const c of o.c) if (!inside(g, c.ll[0], c.ll[1]) && near(g, c.ll) >= (far[id] || 60)) bad.push(`${id} ${c.en} ${c.ll} is ${Math.round(near(g, c.ll))} km from its country`);
+  }
+  assert.deepEqual(bad, []);
+});
+test('city-states are marked, and nothing else is', () => {
+  assert.deepEqual(Object.keys(caps).filter(k => caps[k].k === 'self').sort(), ['MCO', 'SGP', 'VAT']);
+});
+test('the multi-capital countries named in the notes', () => {
+  const n = id => caps[id].c.map(c => c.en);
+  assert.deepEqual(n('ZAF'), ['Pretoria', 'Cape Town', 'Bloemfontein']);
+  assert.deepEqual(n('BOL'), ['Sucre', 'La Paz']);
+  assert.equal(caps.PSE.k, 'seat'); assert.equal(caps.NRU.k, 'seat');
+});
+
+// ---- the words on the page
+// (`other` is the title in the other language, for the browser tab, and `lang` the button that switches language: left out)
+const walk = (v, out = []) => { if (typeof v === 'string') out.push(v); else if (typeof v === 'function') { for (const a of [[1, 2], [3, 4, 5], ['us', 'terr', 2], ['world', 'seat', 1]]) try { const r = v(...a); if (typeof r === 'string') out.push(r); } catch (e) { } } else if (v && typeof v === 'object') for (const k in v) if (k !== 'other' && k !== 'lang') walk(v[k], out); return out; };
+const strip = s => s.replace(/<a [^>]*>.*?<\/a>/g, '').replace(/<[^>]+>/g, ' ');
+test('the English interface has no Chinese characters', () => {
+  for (const s of walk(T.en)) assert.ok(!han.test(s), s.slice(0, 60));
+});
+test('the Chinese interface has no English sentences', () => {
+  for (const s of walk(T.zh).filter(s => !/undefined|NaN/.test(s))) { const w = strip(s).match(/[A-Za-z][A-Za-z']+/g) || []; assert.ok(w.every(x => ['EN', 'US', 'DC', 'km', 'world', 'terr', 'seat', 'us', 'cn', 'vlog'] /* the sample arguments, and the word vlog */.includes(x)), s.slice(0, 60) + ' → ' + w); }
+});
+test('no word of the page says scratch or 刮', () => {
+  const all = [...walk(T.en), ...walk(T.zh), JSON.stringify(caps)];
+  for (const s of all) assert.ok(!/scratch|刮/i.test(strip(s)), s.slice(0, 60));
+});
+
+// ---- trips
+test('Illinois: each of us has been, no date, no invented place, no name for the wife', () => {
+  const rows = TRIPS.filter(r => (Array.isArray(r.where) ? r.where : Object.keys(r.where)).includes('US-IL'));
+  assert.ok(rows.some(r => r.who === 'me') && rows.some(r => r.who === 'wife'));
+  assert.ok(rows.every(r => r.who === 'me' || r.who === 'wife'), 'no row says that we went together');
+  const w = rows.find(r => r.who === 'wife'); assert.equal(w.when, ''); assert.equal(w.zh, ''); assert.equal(w.en, ''); assert.ok(!w.vlog && !w.about);
+  assert.ok(!/Helen/i.test(JSON.stringify(TRIPS)));
+});
