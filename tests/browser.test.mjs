@@ -19,7 +19,8 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { res.writeHead(404); res.end(); }
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const base = 'http://127.0.0.1:' + server.address().port + '/index.html';
+// TRIP_URL=https://yizhouyu.dev/trip/ runs the same checks against the live page
+const base = process.env.TRIP_URL || 'http://127.0.0.1:' + server.address().port + '/index.html';
 let browser = null;
 if (chromium) { try { browser = await chromium.launch({ channel: 'chrome' }); } catch (e) { try { browser = await chromium.launch(); } catch (e2) { } } }
 const skip = browser ? false : 'playwright-core or Chrome is not available';
@@ -30,6 +31,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const SHORT = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }; // a small phone upright, or an in-app browser with its bars
 async function open(opts, q) {
   const ctx = await browser.newContext(opts), page = await ctx.newPage(), errors = [];
+  await ctx.route(/googletagmanager\.com|cloudflareinsights\.com|gc\.zgo\.at|goatcounter\.com/, r => r.abort()); // never count a test visit
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.(googleapis|gstatic)|ERR_/.test(m.text())) errors.push(m.text()); });
   await page.goto(base + '?still=1&theme=light&' + q);
@@ -115,7 +117,7 @@ test('the words on the page: English has no Chinese, Chinese has no English sent
     else assert.ok(!/[A-Za-z]{3,}/.test(meta), where + ': English in the title or description of the Chinese page: ' + meta);
     if (lang === 'en') assert.ok(!/[㐀-鿿]/.test((all.chrome + all.attrs).replace('中文', '')), where + ': Chinese in the English page');
     else {
-      const ok = ['EN', 'localhost', 'vlog', 'Natural', 'Earth', 'world-atlas', 'flag-icons', 'CLDR', 'Unicode', 'GitHub'];
+      const ok = ['EN', 'localhost', 'yizhouyu.dev', '127.0.0.1', 'vlog', 'Natural', 'Earth', 'world-atlas', 'flag-icons', 'CLDR', 'Unicode', 'GitHub'];
       assert.deepEqual((strip(all.chrome + '\n' + all.attrs).match(/[A-Za-z][A-Za-z'.-]+/g) || []).filter(x => !ok.includes(x)), [], where + ': English in the Chinese page');
     }
     assert.ok(!/暂无|未知|待定|N\/A|TBD|unknown|not known|\bnull\b|undefined|NaN/i.test(all.chrome), where + ': a placeholder');

@@ -29,7 +29,7 @@ The whole map is in the link, after the `#` (`/trip/make/#m=1.<world>.<US>.<Chin
 
 **Search engines and link previews.** The page ships indexable, with no `noindex`, no canonical address and no picture address for link previews, so that a copy never points anybody at somebody else's site. Everything that names the address of your page goes between the `<!-- site:head` and `<!-- /site:head -->` comments in `index.html` (a canonical link, `og:url`, `og:image`, `twitter:card`; the comment shows an example). If you do not want the page indexed, add `<meta name="robots" content="noindex">` there.
 
-Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). The analytics block in `index.html` only loads on the author's domain; delete it (it also holds `window.SITE`: the handle added to posts on X and the address printed on saved pictures; without it there is no handle and the picture shows your own address). The small "Make your own map" link under the list (`#src` in `index.html`) opens the maker; keep it or delete it. The maker's share address `make/index.html` has a `site:head` block of its own, for its link preview (`cover-make.jpg`).
+Then make the words your own: the title and all other text are in `i18n.js` (the page says "we", "I" and "my wife": change it to fit), and the address, title, description and picture for link previews are at the top of `index.html` (make your own `cover.jpg`: open the page with `?cover=1` in a 1200×630 window and take a screenshot). Everything that belongs to the person who runs a site is in `site.js`, and the template ships with all of it off: **counting visits** (`analytics`: your own GoatCounter / Google tag / Cloudflare accounts, only on your own address; what is counted, and what never is, is in [`docs/analytics.md`](docs/analytics.md)), **a credit line** (`credit`: "Made by @you" under the list, and the handle added to posts on X from the maker), and the **"Post on X" button** (`shareX`). A copy of this repository therefore never counts visits into anybody else's account and never carries anybody's name. The pictures saved from the maker show your page's own address. The small "Make your own map" link under the list (`#src` in `index.html`) opens the maker; keep it or delete it. The maker's share address `make/index.html` has a `site:head` block of its own, for its link preview (`cover-make.jpg`).
 
 To look at it on your computer: `python3 -m http.server 8000`, then open http://localhost:8000/.
 
@@ -78,6 +78,7 @@ Every colour on the page and on the map is a CSS variable at the top of `style.c
 | `index.html`, `style.css` | The page and its look. |
 | `visited.js` | Your trips. The only file you need to edit. |
 | `i18n.js` | Every word on the page, Chinese and English. |
+| `site.js`, `track.js` | The settings of one site (counting, credit, Post on X), and the one place that counts. |
 | `app.js` | State, the list, the numbers. |
 | `mine.js` | Making your own map in the browser: the link format, the draft, the picture to save. |
 | `make/` | The share address of a visitor's map, with its own link preview (`cover-make.jpg`). |
@@ -139,7 +140,7 @@ About the map of China: the outline follows the way China draws its own borders,
 
 3. **打开 Pages。** 在你的仓库里：Settings → Pages → Source 选 **GitHub Actions**。之后每次推送，一两分钟内地图就会发布到 `https://<你>.github.io/<仓库名>/`。
 
-然后把文字改成你自己的：标题和所有文字在 `i18n.js`（页面里写的是「我们」「我」「太太」，按你的情况改），网址、标题和链接预览的描述在 `index.html` 开头。`index.html` 里的统计代码只在作者的域名上加载，删掉即可。
+然后把文字改成你自己的：标题和所有文字在 `i18n.js`（页面里写的是「我们」「我」「太太」，按你的情况改），网址、标题和链接预览的描述在 `index.html` 开头。统计、署名（页脚「做的人 @…」）和「发到 X」按钮都由 `site.js` 决定，模板默认全部关闭（统计和署名为空），换成你自己的账号即可；统计记什么、不记什么见 `docs/analytics.md`。
 
 每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
 

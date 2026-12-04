@@ -1,0 +1,21 @@
+// Settings of ONE site: what this copy of the map does that belongs to whoever runs it. The template ships with all of it off,
+// so a copy of this repository never counts visits into somebody else's account and never carries somebody else's name.
+//
+//   analytics  null = no counting at all (no script, no request). To count visits on your own site, give your own accounts:
+//                { host: 'you.example',                                  // counts only when the page runs on this address (not on localhost or a preview)
+//                  goatcounter: 'https://you.goatcounter.com/count',     // optional, no cookies; the events are read here
+//                  ga: 'G-XXXXXXXXXX',                                   // optional, Google tag: the same events are sent to it
+//                  cloudflare: '<beacon token>' }                        // optional, Cloudflare Web Analytics
+//              Each part is optional. What is counted, and what never is: docs/analytics.md.
+//   credit     null = no line. A line in the footer, "Made by @you", linking to your profile:
+//                { handle: 'you', url: 'https://x.com/you' }
+//   shareX     true = a "Post on X" button next to "Copy link": it opens X's own compose box with the current result and link.
+//              Nothing is read from the visitor, nothing is sent anywhere until they press it.
+//
+// The author's own site keeps its settings in his homepage repository (tools/trip_site.js), which replaces this file when the page is
+// published there. Delete or replace this file's values for your own copy.
+export const SITE = {
+  analytics: null,
+  credit: null,
+  shareX: true,
+};
