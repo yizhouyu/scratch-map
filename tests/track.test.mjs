@@ -195,6 +195,11 @@ test('the maker and a shared map: their actions are counted by name only, under 
   assert.equal(v.find(e => e.name === 'visit').params.entry, 'shared');
   assert.ok(v.some(e => e.gc === 'trip/open_shared'));
   assert.ok(!/Ann|Bo|AAAA/.test(JSON.stringify([v, await o.page.evaluate(() => [window.__gc, window.__ga])])), 'the map in the address reached an event');
+  // what Google and GoatCounter are told about the page: no title that carries the typed names, no address with the map after the #
+  const pageInfo = await o.page.evaluate(() => ({ title: document.title, gc: window.__gc.filter(v => !v.event), cfg: window.__ga.filter(a => a[0] === 'config') }));
+  assert.ok(/Ann/.test(pageInfo.title), 'the page itself does carry the names in its title (the check below means something)');
+  assert.deepEqual(pageInfo.gc.map(v => v.title), ['trip'], 'the page view has a fixed title');
+  assert.equal(pageInfo.cfg.length, 1); assert.equal(pageInfo.cfg[0][2].page_title, 'trip'); assert.ok(!/#/.test(pageInfo.cfg[0][2].page_location), 'the address given to Google has no #');
   await o.ctx.close();
 });
 
