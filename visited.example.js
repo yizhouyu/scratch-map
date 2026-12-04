@@ -3,6 +3,9 @@
 
 const yt = id => 'https://www.youtube.com/watch?v=' + id;
 
+// The country you live in. On the world map, the list of years offers a year only if you went somewhere else that year.
+export const HOME = 'USA';
+
 export const TRIPS = [
   // a trip the two of you took together: leave `who` out
   { when: '2024-05', where: ['JPN'], zh: '东京、京都', en: 'Tokyo, Kyoto' },

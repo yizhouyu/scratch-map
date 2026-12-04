@@ -46,11 +46,13 @@ Place codes:
 
 A state or a province also lights up its country on the world map, so for the United States and China use the state or province code whenever you know it.
 
+`visited.js` also names the country you live in (`export const HOME = 'USA'`): on the world map, the list of years offers a year only if you went to another country that year.
+
 Everything else (counts, percentages, colours, the list, all three maps) is worked out from these rows.
 
 ## Colours
 
-Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife`; places both of you have been to on separate trips get stripes of `--stripe` on top (a hollow ring on small dots). Change the values there and the map, the key and the list follow.
+Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife`. Change the values there and the map, the key and the list follow.
 
 ## Files
 
