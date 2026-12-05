@@ -217,10 +217,11 @@ function mapStyle() {
     label: (f, short) => short ? (P.get(f.pid).ab || '') : fname(f),
   };
 }
+const unitOf = (v, n) => (n === 1 && t.unit1 && t.unit1[v]) || t.unit[v]; // "1 country & territory", not "1 countries & territories"
 function head(count) {
   const s = stats();
   $('#num').textContent = count == null ? s.n : count;
-  $('#unit').textContent = t.unit[S.view] + (S.year ? ' · ' + S.year : '');
+  $('#unit').textContent = unitOf(S.view, count == null ? s.n : count) + (S.year ? ' · ' + S.year : '');
   if (MINE) {
     const n = names(), sub = $('#sub');
     if (MODE === 'make' && remixNote && M.hasPrev()) { // after "Edit this one": the map they had before can come back, until the first mark
@@ -720,7 +721,7 @@ async function picture(panel) {
 function minePicture() {
   const s = stats(), n = names(), w = mineWords();
   return picture(th => ({
-    kicker: t.tabs[S.view], title: mineTitle(), num: s.n, unit: t.unit[S.view],
+    kicker: t.tabs[S.view], title: mineTitle(), num: s.n, unit: unitOf(S.view, s.n),
     key: (n.duo ? ['both', 'me', 'wife'] : ['me']).filter(k => s[k]).map(k => ({ col: th[k], text: w[k] + '  ' + s[k] })),
   }));
 }
