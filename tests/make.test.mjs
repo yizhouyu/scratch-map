@@ -406,7 +406,7 @@ test('two people, no names typed or names typed: no partner or couple wording on
 });
 
 test('Post on X on a computer, in English: a short line and the address of the maker; where the clipboard takes no picture, it is downloaded; nothing moves', { skip }, async () => {
-  const { page, ctx, errors } = await open(DESKTOP, '?still=1&lang=en#make');
+  const { page, ctx, errors } = await openWith(DESKTOP, '?still=1&lang=en#make', DRAFT);
   for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
   await page.fill('#name-a', 'Alex'); await page.fill('#name-b', 'Sam'); await page.waitForTimeout(200);
   // a browser that will not put a picture on the clipboard (Firefox before 127, a page without the permission), and opens the new tab
@@ -431,8 +431,8 @@ test('Post on X on a computer, in English: a short line and the address of the m
 
 test('Post on X on a phone: the share sheet gets the picture and the words with the short address; if the press ran out, one more tap shares', { skip }, async () => {
   for (const lang of ['zh', 'en']) {
-    const { page, ctx, errors } = await open(PHONE, `?still=1&lang=${lang}#make`);
-    await tapOn(page, true, 'MEX');
+    const { page, ctx, errors } = await openWith(PHONE, `?still=1&lang=${lang}#make`, DRAFT);
+    await tapOn(page, true, 'MEX'); await choose(page, 3);
     await page.evaluate(() => {
       window.__shared = []; window.__refuse = 1;
       navigator.canShare = d => !!(d && d.files && d.files.every(f => f instanceof File));
