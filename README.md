@@ -2,7 +2,7 @@
 
 [中文说明在下面](#我们去过的地方)
 
-A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour (one colour for places both of you have been to, one for each of you alone), the rest is pale gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one; the map marks its capital with a star (every country, every US state and every Chinese province). Pick a year to see only that year.
+A map of the places you have been to: the world by country, the United States by state, China by province. Places you have visited are in colour (one colour for places both of you have been to, one for each of you alone), the rest is pale gold. Click a place to see the year and month of every visit, what you saw there, and a link to the video if you made one; the map marks its capital with a star (every country, every US state and every Chinese province). Pick a year to see only that year. The search box finds any place of the map that is showing, visited or not, by its Chinese or English name, a nickname or a code ("California", "加州", "CA"; "UK", "英国"; "USA", "America"): the world map searches countries and territories, the US map the states (with DC and the territories), the China map the provinces. Choosing a result is the same as tapping the place on the map.
 
 Live: https://yizhouyu.dev/trip/
 
@@ -63,8 +63,8 @@ Everything else (counts, percentages, colours, the list, all three maps) is work
 No build, no dependencies for the page; the checks use Node 20+ only.
 
 ```
-node --test tests/data.test.mjs tests/mine.test.mjs  # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"; the share link format of "make your own" (frozen order, round trip, names as plain text)
-npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked or marked, the card and the bar, one colour for both of us, making a map, its link, picture and post
+node --test tests/data.test.mjs tests/mine.test.mjs  # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"; the share link format of "make your own" (frozen order, round trip, names as plain text); how typed text finds a place (names, codes, aliases, best match first); the aliases themselves
+npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked or marked or searched for, the card and the bar, one colour for both of us, making a map, its link, picture and post, the search box (what it finds, Esc, keyboard, 16px, no typed word counted), the "make your own" entry on the first screen
 ```
 
 ## Colours
@@ -78,9 +78,10 @@ Every colour on the page and on the map is a CSS variable at the top of `style.c
 | `index.html`, `style.css` | The page and its look. |
 | `visited.js` | Your trips. The only file you need to edit. |
 | `i18n.js` | Every word on the page, Chinese and English. |
+| `data/aliases.json` | The other names people type into the search box (`UK`, `加州`, `Holland`, `川`). Only used for matching, never shown; add your own. How a typed text is matched (case, accents, hyphens, start of a name first) is `findPlaces` in `mine.js`, which the list of the maker uses too. |
 | `site.js`, `track.js` | The settings of one site (counting, credit, Post on X), and the one place that counts. |
 | `app.js` | State, the list, the numbers. |
-| `mine.js` | Making your own map in the browser: the link format, the draft, the picture to save. |
+| `mine.js` | Making your own map in the browser: the link format, the draft, the picture to save; and `findPlaces`, the one way of matching a typed text to a place (the search box and the maker's list). |
 | `make/` | The share address of a visitor's map, with its own link preview (`cover-make.jpg`). |
 | `map.js` | The map: pan, zoom, tap, and the reveal animation. |
 | `geo.js` | Decoding the map files and the projections. |
@@ -117,7 +118,7 @@ About the map of China: the outline follows the way China draws its own borders,
 
 # 我们去过的地方
 
-一张记录去过哪里的地图：世界按国家、美国按州、中国按省。去过的地方是彩色的，其余是金色。点开一个地方，能看到每次去的年份和月份、看了什么，有视频的带链接。
+一张记录去过哪里的地图：世界按国家、美国按州、中国按省。去过的地方是彩色的，其余是金色。点开一个地方，能看到每次去的年份和月份、看了什么，有视频的带链接。搜索框能找当前这张图上的任何地方，去过没去过都行：中文名、英文名、常见叫法或代码（「加州」「California」「CA」，「英国」「UK」）；世界图搜国家和地区，美国图搜州（含华盛顿特区和领地），中国图搜省级行政区。选中一个结果和点地图上那个地方一样。别名在 `data/aliases.json`，只用来匹配，不显示。
 
 线上：https://yizhouyu.dev/trip/
 

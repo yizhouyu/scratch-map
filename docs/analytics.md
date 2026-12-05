@@ -57,7 +57,9 @@
 | `toggle_person` | `trip/toggle_person/<me|wife>/<on|off>` | person, on | 有多少人去切「我」「太太」（记切换后的状态） |
 | `use_filter` | `trip/use_filter/<both|me|wife>` | filter, view | 点图例筛选（取消不记） |
 | `pick_year` | `trip/pick_year/<年份|all>` | year, view | 看哪一年 |
-| `open_place` | `trip/open_place/<地点代码>` | code, view, via map/list | 点开了哪个国家/州/省，是从地图还是名单点的 |
+| `open_place` | `trip/open_place/<地点代码>` | code, view, via map/list/search | 点开了哪个国家/州/省，是从地图、名单还是搜索框点的 |
+| `search_start` | `trip/search_start/<world|us|cn>` | view | **有多少人用搜索框**：一次搜索从打出第一个字开始算一次（再打字、删字不重复记），选中一个结果或清空或按 Esc 之后重新打字才算下一次。**只记「搜了」，打的字不发** |
+| `search_pick` | `trip/search_pick/<地点代码>` | code, view | 搜到了什么：最后选中的是哪个地点（只有代码）。和 `search_start` 对比就是「搜了几次、几次找到了」。同一下也会记一条 `open_place`（via=search） |
 | `open_vlog` | `trip/open_vlog/<地点代码>` | code, view | 哪个地方的 vlog 链接被点了 |
 | `replay_map` | `trip/replay_map/<view>` | view | 有多少人点「再放一遍」 |
 | `switch_lang` | `trip/switch_lang/<en|zh>` | to | 有多少人切换语言（to 是切到哪种） |
@@ -66,7 +68,7 @@
 | `share_x` | `trip/share_x/<view|make>` | scope, view | **传播**：点了「发到 X」（只记点击，不知道发没发出去） |
 | `save_image` | `trip/save_image/make` | scope | **传播**：存了自己做的地图的图 |
 | `follow_x` | `trip/follow_x` | where | **涨粉**：点了页脚的「做的人 @…」 |
-| `make_your_own` | `trip/make_your_own` | | 点了名单下面的「做一张自己的」 |
+| `make_your_own` | `trip/make_your_own`（名单下面的链接）、`trip/make_your_own/top`（第一屏、标签页旁边的按钮） | from（只有第一屏的按钮带） | 点了「做一张自己的」；两个入口分开看，就知道第一屏的按钮有没有用 |
 | `open_maker` | `trip/open_maker` | | 打开了制作模式（每个浏览器会话一次） |
 | `open_shared` | `trip/open_shared` | | 打开了别人分享的地图 |
 | `remix_map` | `trip/remix_map` | | 在别人的图基础上改 |
@@ -75,7 +77,7 @@
 
 ## 四、隐私：怎么处理的
 
-- **只发短代码**：所有值都过同一个过滤（只留字母、数字和 `_ . -`，最长 40 个字符），所以打字内容、网址里的未知参数、带空格的文字发不出去。utm 的值也过这个过滤并转小写。
+- **只发短代码**：所有值都过同一个过滤（只留字母、数字和 `_ . -`，最长 40 个字符），所以打字内容、网址里的未知参数、带空格的文字发不出去。**搜索框里打的字**也一样：页面只告诉统计「有人搜了」和「选中了哪个地点代码」，打的字不会交给 `track.js`（测试检查：搜 `brazil`、`xyzzy` 之后，所有事件、GoatCounter 和 Google tag 收到的内容里都没有这些字）。utm 的值也过这个过滤并转小写。
 - **访客自己做的地图（网址 `#` 后面的内容）和名字一个字也不发**：制作模式只发动作名（`mine.js` 派发的事件只带名字，不带地点和人名）；Google tag 的 `page_location` 去掉 `#` 后面的部分；这样的页面不加载 Cloudflare 信标；GoatCounter 只记路径。
 - referrer 只取域名，不要路径和查询（`https://t.co/abc?token=…` 只发 `t.co`）。
 - 不发 IP、不发用户标识、不写 cookie；GoatCounter 本身不用 cookie。Google tag 的广告个性化和 Google 信号关了（Google Analytics 自己会写 `_ga` cookie）。
@@ -87,7 +89,7 @@
 `tests/track.test.mjs`：
 1. 模板原样（`site.js` 全关）：没有一条发往 GoatCounter、Google、Cloudflare 的请求，页面里没有它们的脚本，点了之后也没有；页脚没有署名；说明里不提统计；源码里没有作者的账号和名字。
 2. 开了统计、地址对、但是自动化浏览器：仍然什么都不发。
-3. 把 `goatcounter` 和 `gtag` 在页面里换成记录器，逐个动作验证：切换地图、切换人物（记切换后的状态）、图例筛选（取消不记）、选年份、点开地方（地图/名单）、vlog 链接、再放一遍、切换语言、说明、复制链接、发到 X、署名、做一张自己的，每个都发出对应事件、参数正确；制作模式和只读页的动作按名字映射成共用的事件名，不带地点和人名，网址里的地图和名字不进任何事件。
+3. 把 `goatcounter` 和 `gtag` 在页面里换成记录器，逐个动作验证：切换地图、切换人物（记切换后的状态）、图例筛选（取消不记）、选年份、点开地方（地图/名单/搜索）、搜索（开始一次、选中一个、再搜一次重新计、Esc 不重复记；打的字不在任何事件里）、vlog 链接、再放一遍、切换语言、说明、复制链接、发到 X、署名、做一张自己的（名单下面和第一屏两个入口），每个都发出对应事件、参数正确；制作模式和只读页的动作按名字映射成共用的事件名，不带地点和人名，网址里的地图和名字不进任何事件。
 4. 发出去的内容里：事件名全是小写加下划线；每个参数都是短代码；网址里的未知参数、referrer 的路径/查询都不在；GoatCounter 收到的行和页面决定要记的完全一致，Google tag 收到同样的事件。
 5. 「发到 X」：打开 X 自己的发帖框，预填当前这张图的数字（中英文各一套）和一个带 `utm_source=share` 的链接，不带主题和预览开关。
 

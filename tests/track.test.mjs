@@ -35,7 +35,7 @@ const STUBS = `window.__trackTest = { live: true }; window.__gc = []; window.__g
   window.goatcounter = { count: v => window.__gc.push(v) }; window.gtag = function () { window.__ga.push([].slice.call(arguments)); };
   Object.defineProperty(document, 'referrer', { get: () => 'https://t.co/abc?token=SECRET' });
   // links that open a new tab are stopped after the page's own handlers have seen the click
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target=_blank], #srca'); if (a) e.preventDefault(); }, true);`;
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[target=_blank], #srca, #mkcta'); if (a) e.preventDefault(); }, true);`;
 
 async function open(q, { live = false } = {}) {
   const ctx = await browser.newContext(DESKTOP), page = await ctx.newPage(), requests = [];
@@ -122,11 +122,26 @@ test('every action sends its event with the expected values, and nothing sent ca
   const x = only(await rows(() => page.click('#xpost')), 'share_x', 'trip/share_x/view'); assert.equal(x.params.scope, 'view');
   only(await rows(() => J(() => document.querySelector('#credit a').click())), 'follow_x');
   only(await rows(() => J(() => document.querySelector('#srca').click())), 'make_your_own', 'trip/make_your_own');
+  only(await rows(() => J(() => document.querySelector('#mkcta').click())), 'make_your_own', 'trip/make_your_own/top');
+  // search: that a search began (once, however many letters), and the place that was picked; never what was typed
+  await J(() => window.__been.select(null));
+  await page.click('#sq');
+  const s1 = only(await rows(() => page.keyboard.type('brazil', { delay: 20 })), 'search_start', 'trip/search_start/world'); assert.equal(s1.params.view, 'world');
+  const picked = await rows(() => page.keyboard.press('Enter'));
+  assert.deepEqual(picked.map(e => e.gc), ['trip/open_place/BRA', 'trip/search_pick/BRA']);
+  assert.deepEqual([picked[0].params.via, picked[0].params.code, picked[1].params.code, picked[1].params.view], ['search', 'BRA', 'BRA', 'world']);
+  await page.click('#sq');
+  only(await rows(() => page.keyboard.type('xyzzy', { delay: 20 })), 'search_start', 'trip/search_start/world'); // a new search counts again
+  none(await rows(() => page.keyboard.press('Escape'))); // closing it counts nothing more
+  await page.click('#sq');
+  only(await rows(() => page.keyboard.type('xyzzy2')), 'search_start', 'trip/search_start/world');
+  await page.keyboard.press('Escape');
   only(await rows(() => page.click('#lang')), 'switch_lang', 'trip/switch_lang/en');
 
   // what was sent
   L = await log(page);
   const gc = await J(() => window.__gc.filter(v => v.event)), ga = await J(() => window.__ga.filter(a => a[0] === 'event'));
+  assert.ok(!/brazil|xyzzy/i.test(JSON.stringify([L, gc, ga])), 'a word that was typed into the search reached an event');
   assert.deepEqual(gc.map(v => v.path), L.map(e => e.gc), 'GoatCounter got exactly the rows the page decided to count');
   assert.deepEqual(ga.map(a => a[1]), L.map(e => e.name), 'the Google tag got the same events');
   for (const e of L) {
