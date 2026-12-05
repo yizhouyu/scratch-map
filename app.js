@@ -325,6 +325,7 @@ function flag(id) { // the flag of a country, from data/flags (not for states an
 function filters() {
   if (MINE) { // no years on a visitor's map; the two people are filters only on a shared map of two
     const n = names(); $('#p-me span').textContent = n.A; $('#p-wife span').textContent = n.B;
+    $('#p-wife svg').innerHTML = $('#p-me svg').innerHTML; // the same plain figure for both people: the second icon (with hair) is for the author's own map only
     for (const p of ['me', 'wife']) { const b = $('#p-' + p); b.classList.toggle('on', S[p]); b.setAttribute('aria-pressed', S[p] ? 'true' : 'false'); }
     $('#who').setAttribute('aria-label', t.whoLabel); $('#year').hidden = true;
     $('#filters').hidden = MODE === 'make'; $('#who').hidden = !n.duo; $('#filters').classList.toggle('alone', !n.duo); $('#mk').hidden = MODE !== 'make';
@@ -688,7 +689,7 @@ async function coverMake(url) {
   const z = T.zh, e = T.en;
   const pic = await picture(th => ({
     kicker: url || siteUrl(), url: '', title: z.mine.coverTitle, sub: e.mine.coverTitle.toUpperCase(),
-    key: [['both', z.mine.legend.both() + ' · ' + e.mine.legend.both()], ['me', '只有我 · Only me'], ['wife', '只有另一半 · Only my partner']].map(k => ({ col: th[k[0]], text: k[1] })),
+    key: [['both', z.mine.legend.both() + ' · ' + e.mine.legend.both()], ['me', '只有我 · Only me'], ['wife', '只有 Ta · Only my +1']].map(k => ({ col: th[k[0]], text: k[1] })),
   }));
   MINE = keep; if (map) map.setStyle(mapStyle());
   return pic.toDataURL('image/jpeg', 0.9);

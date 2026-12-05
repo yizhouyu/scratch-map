@@ -126,3 +126,30 @@ test('every place of every map can be found by its own names and its own code', 
   for (const p of SCOPE.cn) assert.equal(ids('cn', p.id.slice(3))[0], p.id, p.id + ' by its two letters');
   for (const p of SCOPE.world) assert.equal(ids('world', p.id)[0], p.id, p.id + ' by its three letters');
 });
+
+// Make mode is for anyone: friends, siblings, a parent and a child. No couple wording in any of its words (the author's own map keeps its "my wife").
+const COUPLE = /partner|couple|wife|husband|spouse|girlfriend|boyfriend|lover|sweetheart|伴侣|另一半|太太|老婆|老公|丈夫|妻|情侣|夫妻|女友|男友|爱人/i;
+test('make mode words: no partner or couple wording, English and Chinese, with and without names', async () => {
+  const { T } = await import('../i18n.js');
+  const seen = [];
+  const walk = (v, path) => {
+    if (typeof v === 'string') seen.push([path, v]);
+    else if (typeof v === 'function') for (const args of [['A', 'B', true, true], ['Ann', 'Bo', true, false], ['A', 'B', false, true]]) {
+      let r; try { r = v(...args, true, true); } catch (e) { continue; } if (typeof r === 'string') seen.push([path, r]);
+    } else if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], path + '.' + k);
+  };
+  for (const lang of ['zh', 'en']) walk(T[lang].mine, lang + '.mine');
+  assert.ok(seen.length > 60);
+  for (const [path, s] of seen) assert.ok(!COUPLE.test(s), path + ': ' + s);
+  for (const f of ['make/index.html']) { const h = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.ok(!COUPLE.test(h), f); }
+  const cover = readFileSync(new URL('../app.js', import.meta.url), 'utf8').match(/'[^'\n]*[\u4e00-\u9fff][^'\n]* · [^'\n]*'/g) || [];
+  assert.ok(cover.length >= 2, 'the make link-preview picture has its own words');
+  for (const c of cover) assert.ok(!COUPLE.test(c) && !/只有A|Only A\b/.test(c), c);
+  assert.deepEqual([T.zh.mine.me, T.zh.mine.other, T.en.mine.me, T.en.mine.other], ['我', 'Ta', 'Me', 'My +1'], 'default names');
+  const m = T.en.mine, z = T.zh.mine;
+  assert.deepEqual([m.legend.me('Me', true), m.legend.wife('My +1', true), m.status.both(true), m.status.me('Me', true), m.status.wife('My +1', true)], ['Only me', 'Only my +1', 'Both of us have been', 'Only I have been', 'Only my +1 has been']);
+  assert.deepEqual([z.legend.both(), z.legend.me('我', true), z.legend.wife('Ta', true), z.status.both(true), z.status.me('我', true), z.status.wife('Ta', true)], ['都去过', '只有我', '只有 Ta', '我们都去过', '只有我去过', '只有 Ta 去过']);
+  assert.equal(z.start('我', 'Ta', true, true), '点地图上去过的地方：点一下是我，两下是 Ta，三下是我们俩。');
+  assert.equal(m.start('Me', 'My +1', true, true), 'Tap the places you have been: once for me, twice for my +1, three times for both of us.');
+  assert.equal(m.legend.me('Ann', false), 'Only Ann'); assert.equal(z.legend.wife('小红', false), '只有小红');
+});
