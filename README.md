@@ -12,7 +12,7 @@ It is a static page: plain HTML, CSS and JavaScript, no build step, no server, n
 
 ## Make one in the browser, no code
 
-Anyone can make their own map on the page itself: open `/trip/make/` (or "Make your own map" under the list), tap the places you have been to (each tap: me → the other one → both → not yet; small places are in a searchable list), choose one person or two and type your names. The world map, the US states and the Chinese provinces all work the same way. Then copy the link, save a picture (1200×630, for posting) or post it to X.
+Anyone can make their own map on the page itself: open `/trip/make/` (or "Make your own map" under the list), tap the places you have been to (each tap: Person A → Person B → both → not yet; small places are in a searchable list), choose one person or two and type your names. The world map, the US states and the Chinese provinces all work the same way. Then copy the link, save a picture (1200×630, for posting) or post it to X.
 
 The whole map is in the link, after the `#` (`/trip/make/#m=1.<world>.<US>.<China>&a=<name>&b=<name>`: two bits a place, three places to a character), so it never reaches a server or the analytics; the map you are working on is kept in your browser. Nothing is uploaded and there is no sign-in. Whoever opens the link sees the map read-only, with buttons to make their own or to start from this one. `make/index.html` is only there for the link preview (`cover-make.jpg`); it sends the browser on to the map. Opening the page without a `#` still shows the map of `visited.js`, as before.
 
@@ -126,7 +126,7 @@ About the map of China: the outline follows the way China draws its own borders,
 
 ## 不写代码，在网页上做一张
 
-打开 `/trip/make/`（或者名单下面的「做一张自己的」），点地图上去过的地方（每点一下：我 → 另一半 → 都去过 → 没去过；小地方在可搜索的名单里找），选一个人还是两个人，填上名字。世界、美国各州、中国各省三张图都一样。做好以后可以复制链接、存图（1200×630 横图，适合发帖）、发到 X。
+打开 `/trip/make/`（或者名单下面的「做一张自己的」），点地图上去过的地方（每点一下：A → B → 都去过 → 没去过；小地方在可搜索的名单里找），选一个人还是两个人，填上名字。世界、美国各州、中国各省三张图都一样。做好以后可以复制链接、存图（1200×630 横图，适合发帖）、发到 X。
 
 整张图都在链接 `#` 后面，不会发给服务器，也不会进统计；正在做的那张存在你自己的浏览器里。什么都不上传，不用登录。别人打开链接看到的是只读的图，上面有「做一张自己的」和「在这张基础上改」。不带 `#` 打开页面，仍然是 `visited.js` 里的那张图。
 

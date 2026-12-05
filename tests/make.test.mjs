@@ -157,6 +157,20 @@ test('one person: two kinds, one colour, and no word for a second person anywher
   }
 });
 
+test('two people, no names typed or names typed: no partner or couple wording on the page, the same plain figure for both people, nothing moves', { skip }, async () => {
+  const COUPLE = /partner|couple|wife|husband|spouse|伴侣|另一半|太太|老婆|情侣|夫妻|女友|男友|Only me|只有我/i;
+  for (const lang of ['zh', 'en']) for (const hash of ['#make', '#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM.gAAAAAAQ&a=%E5%B0%8F%E6%98%8E&b=Kate', '#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM.gAAAAAAQ']) {
+    const { page, ctx, errors } = await open(PHONE, `?still=1&lang=${lang}${hash}`.replace('?still', hash.startsWith('#m=') ? 'make/?still' : '?still'));
+    if (hash === '#make') { const b = await layout(page); await page.fill('#name-a', 'Ann'); await page.fill('#name-b', ''); await page.fill('#name-a', ''); assert.deepEqual(await layout(page), b, 'typing and clearing a name moves nothing'); }
+    await page.evaluate(() => { document.querySelector('#aboutb').click(); });
+    const text = await page.evaluate(() => [document.title, document.body.innerText, document.querySelector('#about').innerText, ...[...document.querySelectorAll('[aria-label],[title],[placeholder]')].map(e => [e.getAttribute('aria-label'), e.title, e.getAttribute('placeholder')].join(' '))].join('\n'));
+    assert.ok(!COUPLE.test(text), lang + ' ' + hash + ': ' + text.match(/.{0,20}(partner|couple|wife|husband|伴侣|另一半|太太|Only me|只有我).{0,20}/i)?.[0]);
+    if (hash.startsWith('#m=') ) assert.equal(await page.evaluate(() => document.querySelector('#p-me svg').innerHTML === document.querySelector('#p-wife svg').innerHTML), true, 'one plain figure for both people');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('the words: English is all English, Chinese has no English sentences, nothing says scratch, the About says nothing is uploaded', { skip }, async () => {
   const han = /[㐀-鿿　-〿＀-￯]/;
   const words = page => page.evaluate(() => {
