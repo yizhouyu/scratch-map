@@ -64,7 +64,7 @@ No build, no dependencies for the page; the checks use Node 20+ only.
 
 ```
 node --test tests/data.test.mjs tests/mine.test.mjs  # data and words: every capital sits on its country, no Chinese in English, no English sentences in Chinese, no "scratch"; the share link format of "make your own" (frozen order, round trip, names as plain text); how typed text finds a place (names, codes, aliases, best match first); the aliases themselves
-npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: nothing on the page moves when a place is picked or marked or searched for, the card and the bar, one colour for both of us, making a map, its link, picture and post, the search box (what it finds, Esc, keyboard, 16px, no typed word counted), the "make your own" entry on the first screen
+npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chrome: a count of one is never plural ("1 country or territory"), and on a phone of 320 to 400 the key and the big count never touch + or the map (`tests/count.test.mjs`); nothing on the page moves when a place is picked or marked or searched for, the card and the bar, one colour for both of us, making a map, its link, picture and post, the search box (what it finds, Esc, keyboard, 16px, no typed word counted), the "make your own" entry on the first screen
 ```
 
 ## Colours
