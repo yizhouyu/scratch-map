@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LISTS, VERSION, encode, decode, clean, blank, fold, findPlaces } from '../mine.js';
+import { LISTS, VERSION, encode, decode, clean, blank, fold, findPlaces, xPost, makeUrl } from '../mine.js';
+import { T } from '../i18n.js';
 
 const json = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 
@@ -156,4 +157,34 @@ test('make mode words: no partner or couple wording, English and Chinese, with a
   assert.deepEqual([1, 2].map(b => z.pickHint(b, '我', 'Ta', true, true, true)), ['点一个地方标给我，再点一下取消', '点一个地方标给 Ta，再点一下取消']);
   assert.equal(m.pickHint(2, 'Ann', 'Bo', true, false, false), 'Tap a place to mark it for Bo; tap again to undo');
   assert.equal(m.legend.me('Ann', false), 'Only Ann'); assert.equal(z.legend.wife('小红', false), '只有小红');
+});
+
+test('Post on X: one short line and the address of the maker, never the map in the address; English is English, Chinese is Chinese', () => {
+  const url = makeUrl({ origin: 'https://yizhouyu.dev', pathname: '/trip/index.html' });
+  assert.equal(url, 'https://yizhouyu.dev/trip/make/');
+  assert.equal(makeUrl({ origin: 'https://you.example', pathname: '/map/' }), 'https://you.example/map/make/');
+  const want = {
+    en: ['I made a map of the places the two of us have been. Make yours:', "I made a map of the places I've been. Make yours:"],
+    zh: ['我做了一张地图，标出我们俩去过的地方。你也做一张：', '我做了一张地图，标出我去过的地方。你也做一张：'],
+  };
+  for (const lang of ['en', 'zh']) for (const duo of [true, false]) {
+    const line = T[lang].mine.xLine(duo), p = xPost(line, url);
+    assert.equal(line, want[lang][duo ? 0 : 1]);
+    if (lang === 'en') assert.ok(!/[㐀-鿿　-〿＀-￯]/.test(line)); else assert.ok(!/[A-Za-z]/.test(line));
+    assert.ok(!/partner|couple|wife|husband|另一半|太太|老公|情侣/i.test(line));
+    const x = new URL(p.intent);
+    assert.equal(x.origin + x.pathname, 'https://x.com/intent/post');
+    assert.equal(x.searchParams.get('text'), line); assert.equal(x.searchParams.get('url'), url); assert.equal(x.searchParams.get('via'), null);
+    assert.equal(p.share, line + ' ' + url);
+    for (const s of [p.intent, p.share]) assert.ok(!/#|m=1|%23/.test(s), s);
+    assert.ok(Array.from(p.share).length <= 100, 'a line anybody reads: ' + p.share);
+    for (const k of ['xCopied', 'xSaved', 'xOpen', 'xShare', 'xReady']) {
+      const s = typeof T[lang].mine[k] === 'function' ? T[lang].mine[k]('⌘V') : T[lang].mine[k];
+      assert.ok(s && (lang === 'en' ? !/[㐀-鿿]/.test(s) : /[㐀-鿿]/.test(s)), k);
+    }
+  }
+  // a site with its own X account (the author's): X adds "via @handle" after the address
+  const h = xPost(T.en.mine.xLine(true), url, '@someone');
+  assert.equal(new URL(h.intent).searchParams.get('via'), 'someone');
+  assert.equal(h.share, T.en.mine.xLine(true) + ' ' + url + ' via @someone');
 });

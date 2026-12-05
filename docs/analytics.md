@@ -11,7 +11,7 @@
   ```js
   export const SITE = {
     analytics: { host: 'you.example', goatcounter: 'https://you.goatcounter.com/count', ga: 'G-XXXXXXXXXX', cloudflare: '<信标 token>' },
-    credit: { handle: 'you', url: 'https://x.com/you' },   // 页脚「做的人 @you」，制作模式发到 X 的文字末尾「via @you」
+    credit: { handle: 'you', url: 'https://x.com/you' },   // 页脚「做的人 @you」，制作模式发到 X 的链接后面「via @you」
     shareX: true,                                           // 顶栏「发到 X」
   };
   ```
