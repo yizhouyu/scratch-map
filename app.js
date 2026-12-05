@@ -459,6 +459,7 @@ function texts() {
   const more = $('#more'); more.textContent = ''; // links to the site's other maps (site.js moreMaps), after "Make your own map"
   for (const x of moreMaps()) { const a = el('a', '', x[S.lang] || x.en); a.href = x.href; more.append(' · ', a); }
   const xp = $('#xpost'); xp.hidden = !SITE.shareX || !!MINE; xp.textContent = t.shareX;
+  const fb = $('#fbb'); fb.hidden = !feedbackOn(); fb.textContent = t.feedback;
   const cr = $('#credit'); cr.hidden = !SITE.credit; cr.textContent = '';
   if (SITE.credit) { const a = el('a', '', '@' + SITE.credit.handle); a.href = SITE.credit.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; cr.append(t.madeBy + ' ', a); } $('#aboutb').textContent = t.about; $('#share').textContent = t.share; $('#srca').textContent = t.source + ' →'; $('#lang').textContent = t.lang;
   $('#theme').setAttribute('aria-label', t.themeLabel); $('#theme').title = t.themeLabel;
@@ -497,6 +498,16 @@ function fitCta() {
   if (Math.abs(mid(mc) - mid($('#tabs'))) > 2) mc.classList.add('short');
 }
 function update() { curCache.clear(); texts(); filters(); head(); list(); card(); legend(); pickNote(picked); fitStage(); map.setStyle(mapStyle()); map.refit(true); url(); if (pop) renderPop(); if (SL.link) shortSoon(); }
+// site.js feedback: the site's own feedback dialog (a module with openFeedback, e.g. yizhouyu.dev's /assets/feedback.js), loaded on the
+// first click. It gets the map (world / us / cn), the open place's code, the mode and the language: never names, marks or the # part.
+const feedbackOn = () => !!(SITE.feedback && typeof SITE.feedback.module === 'string' && SITE.feedback.module);
+function feedback() {
+  if (!feedbackOn()) return;
+  const view = { map: S.view, mode: MODE }, where = [t.fbWhere[MODE] || t.fbWhere.own, t.fbMap[S.view]];
+  if (S.sel && P.has(S.sel)) { view.place = S.sel; if (MODE === 'own') where.push(P.get(S.sel)[S.lang] || S.sel); }
+  import(SITE.feedback.module).then(m => m.openFeedback({ page: MODE === 'own' ? 'trip' : 'trip-make', lang: S.lang, view, where: where.join(' · '),
+    track: (n, p) => track(n, p, [p.kind]) }), () => { });
+}
 const moreMaps = () => (Array.isArray(SITE.moreMaps) ? SITE.moreMaps : []).filter(x => x && x.href && (x.en || x.zh));
 function url() {
   const q = new URLSearchParams();
@@ -1146,7 +1157,12 @@ async function start() {
     const n = MINE && names(), esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
     const mm = moreMaps().map(x => `<a href="${esc(x.href)}">${esc(x[S.lang] || x.en)}</a>`).join(' · ');
     $('#aboutbody').innerHTML = (MINE ? t.mine.aboutHtml(esc(n.A), esc(n.B), n.duo, !!SITE.shortLinks) : t.aboutHtml) + (mm ? `<p>${t.moreMaps}${S.lang === 'zh' ? '：' : ': '}${mm}</p>` : '') + (configured ? t.aboutStats : ''); $('#aboutx').setAttribute('aria-label', t.close);
+    if (feedbackOn()) { // the last line of About: feedback (every width; the top-bar button is there only from 900 px)
+      const f = el('p', 'fbl'), b = el('button', '', t.feedback); b.type = 'button'; b.onclick = () => { $('#about').close(); feedback(); };
+      f.append(t.fbLine + (S.lang === 'zh' ? '' : ' '), b); $('#aboutbody').append(f);
+    }
   };
+  $('#fbb').onclick = () => feedback();
   $('#aboutb').onclick = () => { track('open_about', { from: 'nav' }, ['nav']); about(); $('#about').showModal(); };
   $('#aboutx').onclick = () => $('#about').close();
   $('#share').onclick = () => { // the address already carries the map, the place and the switch (a visitor's map: the link to share it)

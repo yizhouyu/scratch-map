@@ -92,7 +92,7 @@ test('index.html names no address of its own: no noindex, no canonical, no og:ur
 
 test('site.js ships with counting and the credit off, so a copy sends nothing to anybody and carries no name', async () => {
   const { SITE } = await import('../site.js');
-  assert.equal(SITE.analytics, null); assert.equal(SITE.credit, null); assert.equal(SITE.shareX, true);
+  assert.equal(SITE.analytics, null); assert.equal(SITE.credit, null); assert.equal(SITE.shareX, true); assert.equal(SITE.feedback, null);
 });
 
 // ---- aliases: the other names people type into the search box (data/aliases.json; never shown on the page)

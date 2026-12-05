@@ -338,6 +338,40 @@ test('site.js moreMaps: nothing in the template; when set, the other maps are li
   assert.deepEqual(errors, []); await ctx.close();
 });
 
+test('site.js feedback: off in the template; when set, a Feedback button (top bar from 900 px, last line of About) loads the module and sends only codes', { skip }, async () => {
+  const { page, ctx, errors, go } = await open(DESKTOP, '?still=1&lang=en');
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('#fbb').hidden, (document.querySelector('#aboutb').click(), !!document.querySelector('#about .fbl'))]), [true, false], 'the template has no feedback');
+  await page.evaluate(() => document.querySelector('#about').close());
+  await ctx.route('**/site.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const SITE = { analytics: null, credit: null, shareX: false, moreMaps: [], feedback: { module: '/fb-stub.js' } };" }));
+  await ctx.route('**/fb-stub.js', r => r.fulfill({ contentType: 'text/javascript', body: 'export function openFeedback(o) { (window.__fb = window.__fb || []).push(JSON.parse(JSON.stringify(o))); }' }));
+  for (const lang of ['en', 'zh']) {
+    await go(`?still=1&lang=${lang}&v=us&sel=US-CA`);
+    const bar = await page.evaluate(() => [...document.querySelectorAll('#top > button, #top > a')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.id));
+    assert.deepEqual(bar, ['home', 'aboutb', 'fbb', 'share', 'theme', 'lang'], 'top bar order');
+    assert.equal(await page.textContent('#fbb'), lang === 'en' ? 'Feedback' : '反馈');
+    await page.click('#fbb'); await page.waitForFunction(() => window.__fb && window.__fb.length);
+    const o = await page.evaluate(() => window.__fb.pop());
+    assert.equal(o.page, 'trip'); assert.equal(o.lang, lang); assert.deepEqual(o.view, { map: 'us', mode: 'own', place: 'US-CA' });
+    assert.equal(o.where, lang === 'en' ? "Where we've been · US · California" : '我们去过的地方 · 美国 · 加利福尼亚');
+    await page.click('#aboutb');
+    assert.equal(await page.evaluate(() => document.querySelector('#about .fbl').textContent), lang === 'en' ? 'Something wrong or missing? Feedback' : '哪里不对或缺了什么？反馈');
+    await page.click('#about .fbl button'); await page.waitForFunction(() => window.__fb.length);
+    assert.equal(await page.evaluate(() => document.querySelector('#about').open), false, 'About closes when the dialog opens');
+  }
+  // making a map: page trip-make, and the names and marks never go with it
+  await page.evaluate(() => { localStorage.clear(); window.__fb = []; });
+  await go('?still=1&lang=en#make');
+  await page.evaluate(() => { const i = document.querySelector('#name-a'); if (i) { i.value = 'Zed'; i.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await page.click('#fbb'); await page.waitForFunction(() => window.__fb && window.__fb.length);
+  const m = await page.evaluate(() => window.__fb.pop());
+  assert.equal(m.page, 'trip-make'); assert.equal(m.view.mode, 'make');
+  assert.ok(!/Zed|#|m=1\./.test(JSON.stringify(m)), JSON.stringify(m));
+  // phones: no button in the bar
+  await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#fbb')).display), 'none');
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 test('a name with markup in it is only ever text', { skip }, async () => {
   const { page, ctx, errors } = await openWith(DESKTOP, '?still=1&lang=zh#make', DRAFT);
   await page.evaluate(() => { window.__x = 0; });
