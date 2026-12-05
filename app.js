@@ -892,7 +892,7 @@ function setupMine() {
     const b = el('button', id === 'actcopy' ? 'pri' : ''); b.type = 'button'; b.id = id; b.onclick = () => fn(b); acts.append(b);
     if (id === 'actx') b.onpointerdown = () => { minePng().catch(() => { }); }; // the picture is started as the finger or the button goes down, so that it is ready by the press
   }
-  acts.append(el('p', 'priv'));
+  acts.append(el('p', SITE.shortLinks ? 'priv wrap' : 'priv'));
   if (SITE.shortLinks) { const sl = el('p', 'priv'); sl.id = 'short'; sl.hidden = true; acts.append(sl); SL.sent = M.encode(MINE); } // (the map as it opens counts as saved: the next change is sent)
   side.append(foot, acts);
   // the card over the map

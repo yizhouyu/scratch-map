@@ -310,6 +310,7 @@ body.mk #pick{display:none} /* making: the card over the map names the place */
 #toast .x:hover{opacity:1}
 #acts button[aria-busy="true"]{cursor:progress}
 #acts .priv{flex:1 0 100%;margin:-2px 0 0;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acts .priv.wrap{white-space:normal} /* with short links the line says what is stored where: it may take two lines, never cut */
 /* the short link under the buttons (site.js shortLinks): its address, its state, "Delete": words on one line, not buttons */
 #acts #short{display:flex;align-items:baseline;gap:6px}
 #acts #short[hidden]{display:none}
