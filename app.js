@@ -689,7 +689,7 @@ async function coverMake(url) {
   const z = T.zh, e = T.en;
   const pic = await picture(th => ({
     kicker: url || siteUrl(), url: '', title: z.mine.coverTitle, sub: e.mine.coverTitle.toUpperCase(),
-    key: [['both', z.mine.legend.both() + ' · ' + e.mine.legend.both()], ['me', '只有A · Only A'], ['wife', '只有B · Only B']].map(k => ({ col: th[k[0]], text: k[1] })),
+    key: [['both', z.mine.legend.both() + ' · ' + e.mine.legend.both()], ['me', '只有我 · Only me'], ['wife', '只有 Ta · Only my +1']].map(k => ({ col: th[k[0]], text: k[1] })),
   }));
   MINE = keep; if (map) map.setStyle(mapStyle());
   return pic.toDataURL('image/jpeg', 0.9);

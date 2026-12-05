@@ -144,6 +144,12 @@ test('make mode words: no partner or couple wording, English and Chinese, with a
   for (const f of ['make/index.html']) { const h = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.ok(!COUPLE.test(h), f); }
   const cover = readFileSync(new URL('../app.js', import.meta.url), 'utf8').match(/'[^'\n]*[\u4e00-\u9fff][^'\n]* · [^'\n]*'/g) || [];
   assert.ok(cover.length >= 2, 'the make link-preview picture has its own words');
-  for (const c of cover) assert.ok(!COUPLE.test(c) && !/only me|只有我/i.test(c), c);
-  assert.equal(T.en.mine.me, 'Person A'); assert.equal(T.en.mine.other, 'Person B');
+  for (const c of cover) assert.ok(!COUPLE.test(c) && !/只有A|Only A\b/.test(c), c);
+  assert.deepEqual([T.zh.mine.me, T.zh.mine.other, T.en.mine.me, T.en.mine.other], ['我', 'Ta', 'Me', 'My +1'], 'default names');
+  const m = T.en.mine, z = T.zh.mine;
+  assert.deepEqual([m.legend.me('Me', true), m.legend.wife('My +1', true), m.status.both(true), m.status.me('Me', true), m.status.wife('My +1', true)], ['Only me', 'Only my +1', 'Both of us have been', 'Only I have been', 'Only my +1 has been']);
+  assert.deepEqual([z.legend.both(), z.legend.me('我', true), z.legend.wife('Ta', true), z.status.both(true), z.status.me('我', true), z.status.wife('Ta', true)], ['都去过', '只有我', '只有 Ta', '我们都去过', '只有我去过', '只有 Ta 去过']);
+  assert.equal(z.start('我', 'Ta', true, true), '点地图上去过的地方：点一下是我，两下是 Ta，三下是我们俩。');
+  assert.equal(m.start('Me', 'My +1', true, true), 'Tap the places you have been: once for me, twice for my +1, three times for both of us.');
+  assert.equal(m.legend.me('Ann', false), 'Only Ann'); assert.equal(z.legend.wife('小红', false), '只有小红');
 });
