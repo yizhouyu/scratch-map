@@ -707,7 +707,8 @@ async function shortPng() {
   try {
     const big = await minePicture(), c = el('canvas'); c.width = 1200; c.height = 630;
     c.getContext('2d').drawImage(big, 0, 0, 1200, 630);
-    return await new Promise(ok => c.toBlob(ok, 'image/png'));
+    const png = await new Promise(ok => c.toBlob(ok, 'image/png'));
+    return png && png.size <= 440 * 1024 ? png : null; // (a server takes at most 450 KB; without a picture the preview is the site's cover)
   } catch (e) { return null; }
 }
 async function shortLink(btn) {
