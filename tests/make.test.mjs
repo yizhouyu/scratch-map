@@ -189,10 +189,16 @@ test('copy the link, post to X, save the picture, open the link: the same map, r
   await page.click('#actcopy'); await page.waitForTimeout(100);
   const link = await page.evaluate(() => window.__copied), want = await page.evaluate(() => window.__been.M.shareUrl(window.__been.mine()));
   assert.equal(link, want); assert.match(link, /\/make\/#m=1\.[^?]*&a=%E5%B0%8F%E6%98%8E&b=Kate$/);
-  await page.click('#actx');
+  await page.evaluate(() => { navigator.clipboard.write = async items => { window.__clip = await Promise.all(items.map(async i => ({ types: i.types, size: (await i.getType('image/png')).size }))); }; });
+  await page.click('#actx'); await page.waitForFunction(() => window.__opened);
   const x = new URL(await page.evaluate(() => window.__opened));
-  assert.equal(x.origin + x.pathname, 'https://x.com/intent/post'); assert.equal(x.searchParams.get('url'), want);
-  assert.equal(x.searchParams.get('text'), '我们俩去过 4 个国家和地区，其中 2 个两个人都去过。做一张你们俩的旅行地图：', 'and no handle: this copy is not on the author\'s site');
+  assert.equal(x.origin + x.pathname, 'https://x.com/intent/post'); assert.equal(x.searchParams.get('url'), base + 'make/', 'the page to make one, not this map');
+  assert.equal(x.searchParams.get('text'), '我做了一张地图，标出我们俩去过的地方。你也做一张：'); assert.equal(x.searchParams.get('via'), null, 'no handle: this copy is not on the author\'s site');
+  assert.ok(!/#|m=1/.test(decodeURIComponent(x.href)) && decodeURIComponent(x.href).length < 150, x.href);
+  const clip = await page.evaluate(() => window.__clip);
+  assert.equal(clip.length, 1); assert.deepEqual(clip[0].types, ['image/png']); assert.ok(clip[0].size > 20000, 'the picture of the map is on the clipboard');
+  assert.match(await page.textContent('#toast'), /^图片已复制，在 X 里粘贴（(⌘|Ctrl\+)V）打开 X ↗×$/, 'window.open gave nothing back here (as when a browser stops a new tab): the note carries the link');
+  await page.click('#toast .x'); assert.ok(await page.isHidden('#toast'));
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#actimg')]);
   const png = await readFile(await dl.path());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260], 'a 1200x630 picture at twice the pixels');
@@ -227,7 +233,8 @@ test('one person: two kinds, one colour, and no word for a second person anywher
     for (let i = 0; i < 3; i++) { await tapOn(page, false, 'MEX'); seen.push(await bits(page, 'MEX')); }
     assert.deepEqual(seen, [1, 0, 1]); assert.deepEqual(await layout(page), before);
     assert.equal(await page.locator('#legend .lg').count(), 2); assert.equal(await page.locator('#list .mrow:first-child .pk button').count(), 2);
-    await page.evaluate(() => { window.open = u => { window.__opened = u; }; }); await page.click('#actx');
+    await page.evaluate(() => { window.open = u => { window.__opened = u; }; navigator.clipboard.write = () => Promise.resolve(); }); await page.click('#actx');
+    await page.waitForFunction(() => window.__opened);
     const text = new URL(await page.evaluate(() => window.__opened)).searchParams.get('text');
     const all = await page.evaluate(() => document.body.innerText) + text;
     assert.ok(!/另一半|都去过|俩|Partner|partner|Both|both|two of/.test(all), all.match(/.{0,20}(另一半|都去过|俩|Partner|partner|Both|both|two of).{0,20}/)?.[0]);
@@ -248,6 +255,62 @@ test('two people, no names typed or names typed: no partner or couple wording on
     assert.ok(!COUPLE.test(text), lang + ' ' + hash + ': ' + text.match(/.{0,20}(partner|couple|wife|husband|伴侣|另一半|太太).{0,20}/i)?.[0]);
     if (hash.startsWith('#m=') ) assert.equal(await page.evaluate(() => document.querySelector('#p-me svg').innerHTML === document.querySelector('#p-wife svg').innerHTML), true, 'one plain figure for both people');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('Post on X on a computer, in English: a short line and the address of the maker; where the clipboard takes no picture, it is downloaded; nothing moves', { skip }, async () => {
+  const { page, ctx, errors } = await open(DESKTOP, '?still=1&lang=en#make');
+  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
+  await page.fill('#name-a', 'Alex'); await page.fill('#name-b', 'Sam'); await page.waitForTimeout(200);
+  // a browser that will not put a picture on the clipboard (Firefox before 127, a page without the permission), and opens the new tab
+  await page.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError')); window.open = u => { window.__opened = u; return {}; }; });
+  const before = await layout(page);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#actx')]);
+  await page.waitForFunction(() => window.__opened);
+  const png = await readFile(await dl.path());
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260]); assert.equal(dl.suggestedFilename(), 'travel-map.png');
+  const x = new URL(await page.evaluate(() => window.__opened));
+  assert.equal(x.searchParams.get('text'), 'I made a map of the places the two of us have been. Make yours:');
+  assert.equal(x.searchParams.get('url'), base + 'make/');
+  assert.ok(!/Alex|Sam|partner|couple|#|m=1/i.test(decodeURIComponent(x.href)), x.href);
+  assert.equal(await page.textContent('#toast'), 'Image downloaded: attach it to your post×', 'the tab opened: no link to open it again');
+  assert.deepEqual(await layout(page), before, 'the note is over the page: nothing moves');
+  // one person: the line is about one
+  await page.click('#mk .segs button:not([data-duo="1"])'); await page.waitForTimeout(200);
+  await Promise.all([page.waitForEvent('download'), page.click('#actx')]); await page.waitForTimeout(300);
+  assert.equal(new URL(await page.evaluate(() => window.__opened)).searchParams.get('text'), "I made a map of the places I've been. Make yours:");
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('Post on X on a phone: the share sheet gets the picture and the words with the short address; if the press ran out, one more tap shares', { skip }, async () => {
+  for (const lang of ['zh', 'en']) {
+    const { page, ctx, errors } = await open(PHONE, `?still=1&lang=${lang}#make`);
+    await tapOn(page, true, 'MEX');
+    await page.evaluate(() => {
+      window.__shared = []; window.__refuse = 1;
+      navigator.canShare = d => !!(d && d.files && d.files.every(f => f instanceof File));
+      navigator.share = async d => { window.__shared.push({ text: d.text, url: d.url, files: d.files.map(f => [f.name, f.type, f.size]) }); if (window.__refuse-- > 0) throw new DOMException('late', 'NotAllowedError'); };
+      window.open = u => { window.__opened = u; };
+    });
+    const before = await layout(page);
+    await page.tap('#actx'); await page.waitForSelector('#toast:not([hidden])');
+    assert.equal(await page.textContent('#toast'), lang === 'zh' ? '图片已准备好分享图片×' : 'Image readyShare image×');
+    await page.tap('#toast .go'); await page.waitForTimeout(200);
+    const sh = await page.evaluate(() => window.__shared);
+    assert.equal(sh.length, 2); assert.deepEqual(sh[0], sh[1]);
+    const line = lang === 'zh' ? '我做了一张地图，标出我们俩去过的地方。你也做一张：' : 'I made a map of the places the two of us have been. Make yours:';
+    assert.equal(sh[0].text, line + ' ' + base + 'make/'); assert.equal(sh[0].url, undefined);
+    assert.equal(sh[0].files.length, 1); assert.deepEqual(sh[0].files[0].slice(0, 2), [lang === 'zh' ? '旅行地图.png' : 'travel-map.png', 'image/png']); assert.ok(sh[0].files[0][2] > 20000);
+    assert.equal(await page.evaluate(() => window.__opened), undefined, 'no X tab on a phone: the share sheet has X');
+    assert.ok(await page.isHidden('#toast'));
+    await page.tap('#actx'); await page.waitForTimeout(400);
+    assert.equal((await page.evaluate(() => window.__shared)).length, 3, 'the next time it shares at once');
+    assert.deepEqual(await layout(page), before);
+    // a phone that cannot share files: the computer's way (the clipboard, then X)
+    await page.evaluate(() => { navigator.canShare = () => false; navigator.clipboard.write = () => Promise.resolve(); });
+    await page.tap('#actx'); await page.waitForFunction(() => window.__opened);
+    assert.match(await page.textContent('#toast'), lang === 'zh' ? /^图片已复制/ : /^Image copied/);
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
