@@ -146,3 +146,4 @@ About the map of China: the outline follows the way China draws its own borders,
 每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
 
 点一个国家、州或省，地图上会用星号标出首都、首府或省会（世界图的首都数据和特殊情况的处理见上面的 "Map data"；`tests/` 里有自动检查）。地图数据的来源和许可见上面的 "Map data"。中国图的轮廓按中国的画法（Natural Earth 的中国视角版本），不是经过审图的官方地图。
+
