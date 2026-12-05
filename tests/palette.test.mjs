@@ -52,6 +52,11 @@ test('the three who-has-been colours: no red with a blue', () => {
   }
 });
 
+// purple, lilac and blue-violet (CIELAB hue about 285-345): not wanted for any of the three (Yizhou, 2026-12-05)
+test('none of the three who-has-been colours is purple', () => {
+  for (const [tn, t] of Object.entries(THEMES)) for (const k of WHO) { const h = hue(t[k]); assert.ok(!(h >= 285 && h < 345), `${tn}: ${k} ${t[k]} hue ${h.toFixed(0)}`); }
+});
+
 test('the three who-has-been colours stay apart from each other, the sea, the blank land and the gold, in normal vision and the three colour blindnesses', () => {
   for (const [tn, t] of Object.entries(THEMES)) for (const m of Object.keys(CVD)) {
     for (const a of WHO) for (const b of [...WHO, 'foil-1', 'foil-2', 'sea', 'blank']) if (a !== b) {
