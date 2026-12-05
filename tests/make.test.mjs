@@ -43,16 +43,20 @@ const spot = (page, id) => page.evaluate(id => {
 }, id);
 const tapOn = async (page, touch, id) => { const p = await spot(page, id); if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y); await page.waitForTimeout(350); };
 // where everything is: marking a place may change colours, numbers and the bar over the list, never where anything sits
-const layout = page => page.evaluate(() => {
+// keyAnchor: the key over the map on a computer is told by where it is anchored (left, bottom), not its width: it may gain kinds
+const layout = (page, keyAnchor) => page.evaluate(keyAnchor => {
   const q = n => Math.round(n * 10) / 10, st = window.__been.map.state();
-  const r = s => [...document.querySelectorAll(s)].slice(0, 12).map(e => { const b = e.getBoundingClientRect(); return [s, q(b.x), q(b.y), q(b.width), q(b.height)].join(' '); });
-  return { boxes: ['#top', '#head', '#stage', '#map', '#side', '#mk', '#find', '#legend', '#acts', '#mkfoot', '#list li'].flatMap(r), scroll: [scrollX, scrollY, document.querySelector('#side').scrollTop, document.documentElement.scrollHeight], view: [st.k.toFixed(4), Math.round(st.tx), Math.round(st.ty)] };
-});
+  const r = s => [...document.querySelectorAll(s)].slice(0, 12).map(e => { const b = e.getBoundingClientRect(), ty = new DOMMatrix(getComputedStyle(e).transform).m42; return [s, q(b.x), q(b.y - ty), q(b.width), q(b.height)].join(' '); }); // (less its own transform: the bar at the bottom of a phone slides in over the page)
+  const key = () => { const b = document.querySelector('#legend').getBoundingClientRect(); return keyAnchor && innerWidth > 760 ? ['#legend ' + q(b.left) + ' ' + q(b.bottom)] : r('#legend'); };
+  return { boxes: ['#top', '#head', '#stage', '#map', '#side', '#mk', '#find'].flatMap(r).concat(key(), ['#acts', '#mkfoot', '#list li'].flatMap(r)), scroll: [scrollX, scrollY, document.querySelector('#side').scrollTop, document.documentElement.scrollHeight], view: [st.k.toFixed(4), Math.round(st.tx), Math.round(st.ty)] };
+}, !!keyAnchor);
 // the card over the map while making (#pop): open? its choices (data-k 1 the first person, 2 the second, 3 both, clear; q0/q1 the first question)
 const popOpen = page => page.evaluate(() => !document.querySelector('#pop').hidden);
 const choose = async (page, k) => { await page.$eval(`#pop button[data-k="${k}"]`, b => b.click()); await page.waitForTimeout(150); }; // (a direct click: page.click would scroll it into view itself)
 const pressed = page => page.$$eval('#pop .po', bs => bs.filter(b => /^\d$/.test(b.dataset.k)).map(b => b.dataset.k + (b.getAttribute('aria-pressed') === 'true' ? '!' : '')).join(' '));
 const DRAFT = { 'been.mine': JSON.stringify({ duo: true, a: '', b: '', marks: {} }) }; // a draft in this browser: the first question was answered (two people)
+// marking from the list: the place's button opens the same card as a tap on the map; then a choice in it (k as in choose)
+const listMark = async (page, id, k) => { await page.$eval(id ? `#list .mrow[data-id="${id}"] .chip` : '#list .mrow .chip', b => b.click()); await page.waitForTimeout(80); await choose(page, k); };
 async function openWith(opts, path, storage) { // the same as open(), with things in this browser's storage before the page starts (once: a reload keeps what the page did)
   const ctx = await browser.newContext(opts), page = await ctx.newPage(), errors = [];
   await ctx.addInitScript(st => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); } }, storage);
@@ -82,20 +86,20 @@ test('first visit: one question (one person or two?) in the panel, in the same b
     assert.deepEqual(await page.$$eval('#mkq .qa button', bs => bs.map(b => b.textContent)), [one, two]);
     assert.equal(await page.evaluate(() => document.querySelectorAll('#brush, #pick:not([hidden]) .pk').length), 0, 'no bar for whom a tap marks');
     if (opts.hasTouch) for (const b of await page.$$eval('#mkq .qa button', bs => bs.map(b => b.getBoundingClientRect()))) assert.ok(b.height >= 44 && b.width >= 44, JSON.stringify(b));
-    const before = await layout(page);
+    const before = await layout(page, true);
     await page.$eval('#mkq .qa button[data-duo="1"]', b => b.click()); await page.waitForTimeout(200);
     assert.deepEqual(await q(), { q: false, set: true }, 'answered: the switch, "Start over" and the names');
-    assert.deepEqual(await layout(page), before, 'answering moves nothing');
+    assert.deepEqual(await layout(page, true), before, 'answering moves nothing (the key over the map gains its kinds)');
     assert.deepEqual(await page.$$eval('#mk .segs button', bs => bs.map(b => b.textContent + (b.classList.contains('on') ? '*' : ''))), [one, two + '*']);
     assert.equal(await page.evaluate(() => window.__been.mine().marks.size), 0, 'the answer marks nothing');
     await go(`?still=1&theme=light&lang=${lang}#make`);
     assert.deepEqual(await q(), { q: false, set: true }, 'a returning visit: no question');
     // Start over: two taps, then everything goes and the question comes back
-    await page.$eval('#list .mrow .pk button[data-b="1"]', b => b.click());
+    await listMark(page, null, 1);
     await page.$eval('#mkclear', b => b.click()); assert.equal(await page.evaluate(() => window.__been.mine().marks.size), 1, 'one tap only asks');
     await page.$eval('#mkclear', b => b.click()); await page.waitForTimeout(200);
     assert.deepEqual([await page.evaluate(() => window.__been.mine().marks.size), await q()], [0, { q: true, set: false }]);
-    assert.deepEqual(await layout(page), before, 'starting over moves nothing');
+    assert.deepEqual(await layout(page, true), before, 'starting over moves nothing');
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
@@ -122,7 +126,8 @@ for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
       assert.equal(await page.evaluate(() => window.__been.mine().marks.size), 0, `${lang} ${v}: a tap marked something`);
       const card = await page.evaluate(() => { const p = document.querySelector('#pop'); return { name: p.querySelector('.pn').textContent, cap: p.querySelector('.pcap')?.textContent || '', capOwnLine: p.querySelector('.pcap')?.getBoundingClientRect().top >= p.querySelector('.pn').getBoundingClientRect().bottom - 0.5, labels: [...p.querySelectorAll('.po')].map(b => b.textContent), role: p.getAttribute('role') }; });
       assert.equal(card.name, placeName); assert.match(card.cap, /^★/); assert.ok(card.capOwnLine, 'the capital on a line of its own'); assert.equal(card.role, 'dialog');
-      assert.deepEqual(card.labels, lang === 'zh' ? ['我去过', 'Ta 去过', '都去过'] : ["I've been", 'My +1 has been', 'Both have been']);
+      assert.deepEqual(card.labels, lang === 'zh' ? ['我', 'Ta', '都去过'] : ['Me', 'My +1', 'Both'], 'the words of the key and the list');
+      assert.equal(await page.textContent('#pop .pq'), lang === 'zh' ? '谁去过？' : 'Who has been?');
       assert.equal(await pressed(page), '1 2 3', 'nothing chosen yet');
       // above the place, with the arrow on it
       const at = await spot(page, id), box = await page.evaluate(() => { const b = document.querySelector('#pop').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, dir: document.querySelector('#pop').dataset.dir }; });
@@ -162,7 +167,7 @@ for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
         await page.waitForTimeout(200);
         assert.equal(await popOpen(page), false, 'a tap on the sea');
       } else { await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
-      await page.$eval('#list .mrow .pk button[data-b="3"]', b => b.click()); await page.waitForTimeout(150);
+      await listMark(page, null, 3); await page.waitForTimeout(150);
       await still('marking, unmarking, the list');
       assert.deepEqual(errors, []); await ctx.close();
     }
@@ -177,7 +182,7 @@ test('the card before the first question is answered asks it too; the answer goe
     assert.equal(await pressed(page), '', 'no choices yet');
     await choose(page, 'q0');
     assert.deepEqual(await page.evaluate(() => ({ open: !document.querySelector('#pop').hidden, labels: [...document.querySelectorAll('#pop .po')].map(b => b.textContent), duo: window.__been.mine().duo, q: document.querySelector('#mkq').hidden, n: window.__been.mine().marks.size })),
-      { open: true, labels: [lang === 'en' ? "I've been" : '我去过'], duo: false, q: true, n: 0 }, 'one person: one choice, the panel answered too');
+      { open: true, labels: [lang === 'en' ? 'Been' : '去过'], duo: false, q: true, n: 0 }, 'one person: one choice, the panel answered too');
     await choose(page, 1); assert.equal(await bits(page, 'BRA'), 1);
     await tapOn(page, true, 'BRA'); assert.equal(await pressed(page), '1!'); await choose(page, 1);
     assert.equal(await bits(page, 'BRA'), 0, 'one person: the same choice again takes it off');
@@ -185,14 +190,14 @@ test('the card before the first question is answered asks it too; the answer goe
   }
 });
 
-test('names typed: the card says them ("Ann has been")', { skip }, async () => {
+test('names typed: the card says them, as the key and the list do', { skip }, async () => {
   const { page, ctx, errors } = await openWith(DESKTOP, '?still=1&lang=en#make', { 'been.mine': JSON.stringify({ duo: true, a: 'Ann', b: 'Ben', marks: {} }) });
   await tapOn(page, false, 'JPN');
-  assert.deepEqual(await page.$$eval('#pop .po', bs => bs.map(b => b.textContent)), ['Ann has been', 'Ben has been', 'Both have been']);
+  assert.deepEqual(await page.$$eval('#pop .po', bs => bs.map(b => b.textContent)), ['Ann', 'Ben', 'Both']);
   await page.click('#lang'); await page.waitForTimeout(300);
   assert.equal(await popOpen(page), false, 'a tap on the language button closes the card');
   await tapOn(page, false, 'JPN');
-  assert.deepEqual(await page.$$eval('#pop .po', bs => bs.map(b => b.textContent)), ['Ann 去过', 'Ben 去过', '都去过'], 'in Chinese');
+  assert.deepEqual(await page.$$eval('#pop .po', bs => bs.map(b => b.textContent)), ['Ann', 'Ben', '都去过'], 'in Chinese');
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -283,15 +288,15 @@ test('desktop, keyboard: the card takes the focus, Tab stays in it, Enter choose
 
 test('making: Copy link only once (at the bottom), the way back is the original map, no Play again, the template and privacy where they belong', { skip }, async () => {
   for (const [lang, back, priv, tpl] of [['en', '← Original map', 'Nothing is uploaded: the link is the whole map.', 'Template on GitHub ↗'], ['zh', '← 原来的地图', '不上传，链接就是整张图。', 'GitHub 模板 ↗']]) for (const opts of [DESKTOP, PHONE]) {
-    const { page, ctx, errors } = await openWith(opts, `?still=1&lang=${lang}#make`, DRAFT);
+    const { page, ctx, errors } = await openWith(opts, `?still=1&lang=${lang}#make`, { 'been.mine': JSON.stringify({ duo: true, a: '', b: '', marks: { FRA: 1 } }) });
     const r = await page.evaluate(() => {
       const vis = s => { const e = document.querySelector(s); return !!e && !!e.offsetParent && !e.hidden; };
       return { share: vis('#share'), copy: vis('#actcopy'), home: document.querySelector('#home').textContent, href: document.querySelector('#home').getAttribute('href'), replay: !!document.querySelector('#legend .replay'), priv: document.querySelector('#acts .priv').textContent, privIn: !!document.querySelector('#acts .priv').closest('#acts'), dev: document.querySelector('#mkfoot a').textContent, src: vis('#src'), sub: document.querySelector('#sub').textContent };
     });
-    assert.deepEqual(r, { share: false, copy: true, home: back, href: '/', replay: false, priv, privIn: true, dev: tpl, src: false, sub: lang === 'en' ? "Tap a place on the map to mark who's been." : '点地图上的地方，标上谁去过。' });
+    assert.deepEqual(r, { share: false, copy: true, home: back, href: '/', replay: false, priv, privIn: true, dev: tpl, src: false, sub: lang === 'en' ? "Together, 1 country or territory: 0.5% of the 193 UN member states and under 1% of the world's land." : '合起来去过 1 个国家和地区，占联合国 193 个会员国的 0.5%，不到全球陆地面积的 1%。' });
     if (opts.hasTouch) {
-      const g = await page.evaluate(() => { const l = document.querySelector('#legend'), items = [...l.querySelectorAll('.lg')].map(e => e.getBoundingClientRect()), z = document.querySelector('#zh').getBoundingClientRect(); return { rows: new Set(items.map(b => Math.round((b.top + b.bottom) / 8))).size, overlap: items.some(b => b.right > z.left + 1 && b.bottom > z.top && b.top < z.bottom), th: document.querySelector('#theme').getBoundingClientRect().width }; });
-      assert.deepEqual(g, { rows: 1, overlap: false, th: 44 }, 'the key in one row, clear of the button beside it; the light/dark button 44px wide');
+      const g = await page.evaluate(() => { const l = document.querySelector('#legend'), items = [...l.querySelectorAll('.lg')].map(e => e.getBoundingClientRect()), z = document.querySelector('#zh').getBoundingClientRect(); return { rows: new Set(items.map(b => Math.round((b.top + b.bottom) / 8))).size, overlap: items.some(b => b.right > z.left - 8 + 0.5 && b.bottom > z.top && b.top < z.bottom), th: document.querySelector('#theme').getBoundingClientRect().width }; });
+      assert.deepEqual(g, { rows: 1, overlap: false, th: 44 }, 'the key in one row, 8px clear of the button beside it; the light/dark button 44px wide');
     }
     assert.deepEqual(errors, []); await ctx.close();
   }
@@ -302,7 +307,7 @@ test('numbers, a state marks its country, search, the draft survives a reload', 
   for (const k of [1, 2, 1]) { await tapOn(page, false, 'US-TX'); await choose(page, k); }
   assert.deepEqual([await bits(page, 'US-TX'), await bits(page, 'USA')], [1, 3], 'marking Texas (me, the other, then me) marks the United States for both, and never takes it off');
   await page.click('#t-world'); await page.waitForTimeout(300);
-  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2], ['MEX', 3]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
+  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2], ['MEX', 3]]) await listMark(page, id, b);
   const n = await page.evaluate(() => ({ n: document.querySelector('#num').textContent, lg: [...document.querySelectorAll('#legend .lg b')].map(b => b.textContent).join(' '), sub: document.querySelector('#sub').textContent }));
   assert.equal(n.n, '5'); assert.equal(n.lg, '3 1 1'); assert.match(n.sub, /合起来去过 5 个国家和地区，占联合国 193 个会员国的 2.6%/);
   assert.equal(await page.locator('#list .mrow[data-id="TWN"]').count(), 0, 'Taiwan is part of China, not a place of its own');
@@ -347,22 +352,22 @@ test('a name with markup in it is only ever text', { skip }, async () => {
 test('copy the link, post to X, save the picture, open the link: the same map, read-only; edit this one', { skip }, async () => {
   const { page, ctx, errors, go } = await openWith(DESKTOP, '?still=1&lang=zh#make', DRAFT);
   await page.evaluate(() => { window.__tracked = []; addEventListener('been:track', e => window.__tracked.push(e.detail)); });
-  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2], ['MEX', 3]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
+  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2], ['MEX', 3]]) await listMark(page, id, b);
   await page.fill('#name-a', '小明'); await page.fill('#name-b', 'Kate'); await page.waitForTimeout(200);
   await page.evaluate(() => { window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; window.open = u => { window.__opened = u; }; });
   await page.click('#actcopy'); await page.waitForTimeout(100);
   const link = await page.evaluate(() => window.__copied), want = await page.evaluate(() => window.__been.M.shareUrl(window.__been.mine()));
   assert.equal(link, want); assert.match(link, /\/make\/#m=1\.[^?]*&a=%E5%B0%8F%E6%98%8E&b=Kate$/);
   await page.evaluate(() => { navigator.clipboard.write = async items => { window.__clip = await Promise.all(items.map(async i => ({ types: i.types, size: (await i.getType('image/png')).size }))); }; });
-  await page.click('#actx'); await page.waitForFunction(() => window.__opened);
-  const x = new URL(await page.evaluate(() => window.__opened));
-  assert.equal(x.origin + x.pathname, 'https://x.com/intent/post'); assert.equal(x.searchParams.get('url'), base + 'make/', 'the page to make one, not this map');
-  assert.equal(x.searchParams.get('text'), '我做了一张地图，标出我们俩去过的地方。你也做一张：'); assert.equal(x.searchParams.get('via'), null, 'no handle: this copy is not on the author\'s site');
+  await page.click('#actx'); await page.waitForFunction(() => document.querySelector('#xbox') && document.querySelector('#xbox').open);
+  const x = new URL((await xbox(page)).href);
+  assert.equal(x.origin + x.pathname, 'https://x.com/intent/post');
+  assert.equal(x.searchParams.get('text'), '我做了一张地图，标出我们俩去过的地方。\n\n你也做一张： ' + base + 'make/', 'the page to make one, not this map'); assert.equal(x.searchParams.get('via'), null, 'no handle: this copy is not on the author\'s site');
   assert.ok(!/#|m=1/.test(decodeURIComponent(x.href)) && decodeURIComponent(x.href).length < 150, x.href);
   const clip = await page.evaluate(() => window.__clip);
   assert.equal(clip.length, 1); assert.deepEqual(clip[0].types, ['image/png']); assert.ok(clip[0].size > 20000, 'the picture of the map is on the clipboard');
-  assert.match(await page.textContent('#toast'), /^图片已复制，在 X 里粘贴（(⌘|Ctrl\+)V）打开 X ↗×$/, 'window.open gave nothing back here (as when a browser stops a new tab): the note carries the link');
-  await page.click('#toast .x'); assert.ok(await page.isHidden('#toast'));
+  assert.match((await xbox(page)).msg, /^图片已复制，到 X 里按 (⌘|Ctrl\+)V 粘贴进帖子$/);
+  await page.click('#xbox .x'); assert.equal((await xbox(page)).open, false);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#actimg')]);
   const png = await readFile(await dl.path());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260], 'a 1200x630 picture at twice the pixels');
@@ -371,11 +376,11 @@ test('copy the link, post to X, save the picture, open the link: the same map, r
   // a new tab, with the link
   const mine = await page.evaluate(() => [...window.__been.mine().marks].sort().join());
   const tab = await ctx.newPage(); await tab.goto(link.replace(/^.*\/make\//, base + 'make/?still=1&lang=zh')); await ready(tab);
-  const v = await tab.evaluate(() => ({ mode: window.__been.MODE, m: [...window.__been.mine().marks].sort().join(), h: document.querySelector('#h').textContent, pk: document.querySelectorAll('.pk').length, mk: document.querySelector('#mk').hidden, cta: [...document.querySelectorAll('#cta button')].map(b => b.textContent), tabs: document.querySelector('#tabs').hidden, rows: document.querySelectorAll('#list .row').length, num: document.querySelector('#num').textContent }));
+  const v = await tab.evaluate(() => ({ mode: window.__been.MODE, m: [...window.__been.mine().marks].sort().join(), h: document.querySelector('#h').textContent, pk: document.querySelectorAll('.chip').length, mk: document.querySelector('#mk').hidden, cta: [...document.querySelectorAll('#cta button')].map(b => b.textContent), tabs: document.querySelector('#tabs').hidden, rows: document.querySelectorAll('#list .row').length, num: document.querySelector('#num').textContent }));
   assert.deepEqual(v, { mode: 'view', m: mine, h: '小明和Kate去过的地方', pk: 0, mk: true, cta: ['做一张自己的', '在这张基础上改'], tabs: true, rows: 4, num: '4' }, 'the same map, read-only, no tabs for the empty US and China maps');
   const p = await spot(tab, 'JPN'); await tab.mouse.click(p.x, p.y); await tab.waitForTimeout(300);
   assert.equal(await bits(tab, 'JPN'), 3, 'a tap on a shared map changes nothing');
-  assert.match(await tab.textContent('#pick'), /日本两人都去过/);
+  assert.match(await tab.textContent('#pick'), /日本都去过/);
   // edit this one: it becomes the draft; the draft before it comes back with one tap
   await tab.evaluate(() => localStorage.setItem('been.mine', JSON.stringify({ duo: true, a: '', b: '', marks: { BRA: 1 } })));
   await tab.click('#ctaremix'); await ready(tab);
@@ -396,10 +401,12 @@ test('one person: two kinds, one colour, and no word for a second person anywher
     for (let i = 0; i < 3; i++) { if (i) await tapOn(page, false, 'MEX'); await choose(page, 1); seen.push(await bits(page, 'MEX')); }
     assert.deepEqual(seen, [1, 0, 1]); assert.deepEqual(await layout(page), before);
     await tapOn(page, false, 'MEX'); // (the card is part of the page's words below)
-    assert.equal(await page.locator('#legend .lg').count(), 2); assert.equal(await page.locator('#list .mrow:first-child .pk button').count(), 2);
+    assert.equal(await page.locator('#legend .lg').count(), 2); assert.equal(await page.locator('#list .mrow:first-child .chip').count(), 1);
+    assert.deepEqual(await page.$$eval('#legend .lg', l => l.map(e => e.textContent.replace(/\s*\d+$/, ''))), lang === 'en' ? ['Been', 'Not yet'] : ['去过', '还没去过']);
+    await page.keyboard.press('Escape');
     await page.evaluate(() => { window.open = u => { window.__opened = u; }; navigator.clipboard.write = () => Promise.resolve(); }); await page.click('#actx');
-    await page.waitForFunction(() => window.__opened);
-    const text = new URL(await page.evaluate(() => window.__opened)).searchParams.get('text');
+    await page.waitForFunction(() => document.querySelector('#xbox') && document.querySelector('#xbox').open);
+    const text = xText((await xbox(page)).href); await page.keyboard.press('Escape'); await tapOn(page, false, 'MEX');
     const all = await page.evaluate(() => document.body.innerText) + text;
     assert.ok(!/另一半|都去过|俩|Partner|partner|Both|both|two of/.test(all), all.match(/.{0,20}(另一半|都去过|俩|Partner|partner|Both|both|two of).{0,20}/)?.[0]);
     assert.deepEqual(errors, []); await ctx.close();
@@ -424,28 +431,67 @@ test('two people, no names typed or names typed: no partner or couple wording on
   }
 });
 
-test('Post on X on a computer, in English: a short line and the address of the maker; where the clipboard takes no picture, it is downloaded; nothing moves', { skip }, async () => {
-  const { page, ctx, errors } = await openWith(DESKTOP, '?still=1&lang=en#make', DRAFT);
-  for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
-  await page.fill('#name-a', 'Alex'); await page.fill('#name-b', 'Sam'); await page.waitForTimeout(200);
-  // a browser that will not put a picture on the clipboard (Firefox before 127, a page without the permission), and opens the new tab
-  await page.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError')); window.open = u => { window.__opened = u; return {}; }; });
-  const before = await layout(page);
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#actx')]);
-  await page.waitForFunction(() => window.__opened);
-  const png = await readFile(await dl.path());
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260]); assert.equal(dl.suggestedFilename(), 'travel-map.png');
-  const x = new URL(await page.evaluate(() => window.__opened));
-  assert.equal(x.searchParams.get('text'), 'I made a map of the places the two of us have been. Make yours:');
-  assert.equal(x.searchParams.get('url'), base + 'make/');
-  assert.ok(!/Alex|Sam|partner|couple|#|m=1/i.test(decodeURIComponent(x.href)), x.href);
-  assert.equal(await page.textContent('#toast'), 'Image downloaded: attach it to your post×', 'the tab opened: no link to open it again');
-  assert.deepEqual(await layout(page), before, 'the note is over the page: nothing moves');
-  // one person: the line is about one
-  await page.click('#mk .segs button:not([data-duo="1"])'); await page.waitForTimeout(200);
-  await Promise.all([page.waitForEvent('download'), page.click('#actx')]); await page.waitForTimeout(300);
-  assert.equal(new URL(await page.evaluate(() => window.__opened)).searchParams.get('text'), "I made a map of the places I've been. Make yours:");
-  assert.deepEqual(errors, []); await ctx.close();
+// the box that Post to X opens on a computer: open?, its words, the picture in it, where its button goes
+const xbox = page => page.evaluate(() => { const d = document.querySelector('#xbox'); if (!d) return null; const i = d.querySelector('img'); return { open: d.open, h: d.querySelector('h2').textContent, msg: d.querySelector('p').textContent, img: !!i.src && i.naturalWidth > 0 ? [i.naturalWidth, i.naturalHeight] : i.src ? 'loading' : null, href: d.querySelector('a').href, btn: d.querySelector('a').textContent, focus: document.activeElement === d.querySelector('a'), target: d.querySelector('a').target }; });
+const xText = href => new URL(href).searchParams.get('text');
+
+test('Post on X on a computer: a box on the page first (the picture, "copied: press ⌘V" or "downloaded: attach it", Open X); X opens only from it; Esc or × closes it; nothing moves', { skip }, async () => {
+  for (const lang of ['en', 'zh']) {
+    const { page, ctx, errors } = await openWith(DESKTOP, `?still=1&lang=${lang}#make`, DRAFT);
+    for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2]]) await listMark(page, id, b);
+    await page.fill('#name-a', 'Alex'); await page.fill('#name-b', 'Sam'); await page.waitForTimeout(200);
+    await page.evaluate(() => { window.open = u => { window.__opened = u; return {}; }; navigator.clipboard.write = async items => { window.__clip = await Promise.all(items.map(i => i.getType('image/png').then(b => b.size))); }; });
+    const before = await layout(page, true), key = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘V' : 'Ctrl+V');
+    await page.click('#actx'); await page.waitForFunction(() => document.querySelector('#xbox') && document.querySelector('#xbox').open);
+    await page.waitForFunction(() => document.querySelector('#xbox img').naturalWidth > 0);
+    const box = await xbox(page);
+    assert.deepEqual({ ...box, href: undefined }, { open: true, h: lang === 'en' ? 'Post to X' : '发到 X', msg: lang === 'en' ? `Picture copied — in X, press ${key} to paste it into your post` : `图片已复制，到 X 里按 ${key} 粘贴进帖子`, img: [2400, 1260], href: undefined, btn: lang === 'en' ? 'Open X' : '打开 X', focus: true, target: '_blank' });
+    assert.equal(await page.evaluate(() => window.__opened), undefined, 'nothing has left the page: X opens from the box');
+    assert.ok((await page.evaluate(() => window.__clip))[0] > 20000, 'the picture is on the clipboard');
+    const text = xText(box.href);
+    assert.equal(text, (lang === 'en' ? 'I made a map of the places the two of us have been.\n\nMake yours: ' : '我做了一张地图，标出我们俩去过的地方。\n\n你也做一张： ') + base + 'make/', 'a blank line, then the address of the maker; no credit in the template');
+    assert.equal(new URL(box.href).searchParams.get('via'), null); assert.equal(new URL(box.href).searchParams.get('url'), null);
+    assert.ok(!/Alex|Sam|#|m=1/i.test(text), text);
+    assert.deepEqual(await layout(page, true), before, 'the box is over the page: nothing moves');
+    if (lang === 'en') { await page.evaluate(() => document.querySelector('#xbox a').addEventListener('click', e => e.preventDefault())); await page.click('#xbox a'); assert.equal((await xbox(page)).open, false, 'Open X closes the box'); }
+    else { await page.keyboard.press('Escape'); assert.equal((await xbox(page)).open, false, 'Esc'); }
+    // where the clipboard takes no picture (Firefox before 127, a page without the permission): downloaded, and the box says so
+    await page.evaluate(() => { navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#actx')]);
+    const png = await readFile(await dl.path());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260]); assert.equal(dl.suggestedFilename(), lang === 'en' ? 'travel-map.png' : '旅行地图.png');
+    await page.waitForFunction(() => document.querySelector('#xbox').open);
+    assert.equal((await xbox(page)).msg, lang === 'en' ? 'Picture downloaded — attach it in X' : '图片已下载，到 X 里添加图片');
+    await page.click('#xbox .x'); assert.equal((await xbox(page)).open, false, '×');
+    // one person: the line is about one
+    await page.click('#mk .segs button:not([data-duo="1"])'); await page.waitForTimeout(200);
+    await Promise.all([page.waitForEvent('download'), page.click('#actx')]); await page.waitForFunction(() => document.querySelector('#xbox').open);
+    assert.equal(xText((await xbox(page)).href), (lang === 'en' ? "I made a map of the places I've been.\n\nMake yours: " : '我做了一张地图，标出我去过的地方。\n\n你也做一张： ') + base + 'make/');
+    assert.deepEqual(await layout(page, true), before, 'nothing moved (switching to one person neither)');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('Post on X with the site\'s own X account: "by @handle" after the address, in the text (never via=), on a computer and in the phone\'s share sheet', { skip }, async () => {
+  for (const opts of [DESKTOP, PHONE]) {
+    const ctx = await browser.newContext(opts);
+    await ctx.route('**/site.js', r => r.fulfill({ contentType: 'text/javascript', body: "export const SITE = { analytics: null, credit: { handle: 'someone', url: 'https://x.com/someone' }, shareX: true, moreMaps: [] };" }));
+    await ctx.addInitScript(st => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); localStorage.setItem('been.mine', st); } }, JSON.stringify({ duo: true, a: '', b: '', marks: { FRA: 3 } }));
+    const page = await ctx.newPage(); await page.goto(base + '?still=1&lang=en#make'); await ready(page);
+    const want = 'I made a map of the places the two of us have been.\n\nMake yours: ' + base + 'make/ by @someone';
+    if (opts.hasTouch) {
+      await page.evaluate(() => { window.__shared = []; navigator.canShare = () => true; navigator.share = async d => { window.__shared.push(d.text); }; });
+      await page.tap('#actx'); await page.waitForFunction(() => window.__shared.length);
+      assert.deepEqual(await page.evaluate(() => window.__shared), [want]);
+      assert.equal(await page.evaluate(() => !!document.querySelector('#xbox')), false, 'a phone: the share sheet, no box');
+    } else {
+      await page.evaluate(() => { navigator.clipboard.write = () => Promise.resolve(); });
+      await page.click('#actx'); await page.waitForFunction(() => document.querySelector('#xbox') && document.querySelector('#xbox').open);
+      const href = (await xbox(page)).href;
+      assert.equal(xText(href), want); assert.equal(new URL(href).searchParams.get('via'), null);
+    }
+    await ctx.close();
+  }
 });
 
 test('Post on X on a phone: the share sheet gets the picture and the words with the short address; if the press ran out, one more tap shares', { skip }, async () => {
@@ -460,11 +506,11 @@ test('Post on X on a phone: the share sheet gets the picture and the words with 
     });
     const before = await layout(page);
     await page.tap('#actx'); await page.waitForSelector('#toast:not([hidden])');
-    assert.equal(await page.textContent('#toast'), lang === 'zh' ? '图片已准备好分享图片×' : 'Image readyShare image×');
+    assert.equal(await page.textContent('#toast'), lang === 'zh' ? '图片已准备好分享图片×' : 'Picture readyShare picture×');
     await page.tap('#toast .go'); await page.waitForTimeout(200);
     const sh = await page.evaluate(() => window.__shared);
     assert.equal(sh.length, 2); assert.deepEqual(sh[0], sh[1]);
-    const line = lang === 'zh' ? '我做了一张地图，标出我们俩去过的地方。你也做一张：' : 'I made a map of the places the two of us have been. Make yours:';
+    const line = lang === 'zh' ? '我做了一张地图，标出我们俩去过的地方。\n\n你也做一张：' : 'I made a map of the places the two of us have been.\n\nMake yours:';
     assert.equal(sh[0].text, line + ' ' + base + 'make/'); assert.equal(sh[0].url, undefined);
     assert.equal(sh[0].files.length, 1); assert.deepEqual(sh[0].files[0].slice(0, 2), [lang === 'zh' ? '旅行地图.png' : 'travel-map.png', 'image/png']); assert.ok(sh[0].files[0][2] > 20000);
     assert.equal(await page.evaluate(() => window.__opened), undefined, 'no X tab on a phone: the share sheet has X');
@@ -474,8 +520,8 @@ test('Post on X on a phone: the share sheet gets the picture and the words with 
     assert.deepEqual(await layout(page), before);
     // a phone that cannot share files: the computer's way (the clipboard, then X)
     await page.evaluate(() => { navigator.canShare = () => false; navigator.clipboard.write = () => Promise.resolve(); });
-    await page.tap('#actx'); await page.waitForFunction(() => window.__opened);
-    assert.match(await page.textContent('#toast'), lang === 'zh' ? /^图片已复制/ : /^Image copied/);
+    await page.tap('#actx'); await page.waitForFunction(() => document.querySelector('#xbox') && document.querySelector('#xbox').open);
+    assert.match((await xbox(page)).msg, lang === 'zh' ? /^图片已复制/ : /^Picture copied/);
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
@@ -515,4 +561,180 @@ test('the share address: /make/ starts a map, /make/#m=… opens one; its link p
   const jpg = await readFile(join(ROOT, 'cover-make.jpg')), sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
   assert.deepEqual([jpg.readUInt16BE(sof + 7), jpg.readUInt16BE(sof + 5)], [1200, 630]);
   assert.deepEqual(errors, []); await ctx.close();
+});
+
+/* ---------- round 2 of the review (2026-12-05) ---------- */
+const at = (w, h) => w < 700 ? Object.assign({}, PHONE, { viewport: { width: w, height: h } }) : { viewport: { width: w, height: h } };
+const SIZES = [[1440, 900], [1024, 768], [390, 844], [360, 640]];
+const draftOf = o => ({ 'been.mine': JSON.stringify(Object.assign({ duo: true, a: '', b: '', marks: {} }, o)) });
+
+test('the card: "Who has been?" and one line per choice, never wrapped or cut, at every width, with long names too (one under the other when they do not fit)', { skip }, async () => {
+  for (const [w, h] of SIZES) for (const lang of ['en', 'zh']) for (const [a, b] of [['', ''], ['Alexandra', 'Christopher'], ['欧阳娜娜娜娜娜娜娜娜娜娜', 'Bartholomew']]) {
+    const { page, ctx, errors } = await openWith(at(w, h), `?still=1&lang=${lang}#make`, draftOf({ a, b }));
+    await tapOn(page, w < 700, 'IND');
+    const r = await page.evaluate(() => {
+      const p = document.querySelector('#pop'), g = e => e.getBoundingClientRect();
+      return { q: p.querySelector('.pq').textContent, col: p.querySelector('.prow').classList.contains('col'), vw: innerWidth, vh: innerHeight, p: [g(p).left, g(p).top, g(p).right, g(p).bottom],
+        bs: [...p.querySelectorAll('.po')].map(x => { const l = x.querySelector('.pl'), lh = parseFloat(getComputedStyle(l).lineHeight) || 16; return { t: l.textContent, lines: Math.round(g(l).height / lh), clear: g(l).right <= g(x).right - 8 + 0.5 && g(l).left >= g(x).left + 0.5, full: l.scrollWidth <= l.clientWidth + 0.5 }; }) };
+    });
+    const tag = `${w} ${lang} ${a || 'default'}: ${JSON.stringify(r)}`;
+    assert.equal(r.q, lang === 'en' ? 'Who has been?' : '谁去过？', tag);
+    assert.deepEqual(r.bs.map(x => x.t), [a || (lang === 'en' ? 'Me' : '我'), b || (lang === 'en' ? 'My +1' : 'Ta'), lang === 'en' ? 'Both' : '都去过'], tag);
+    assert.ok(r.bs.every(x => x.lines === 1 && x.clear && x.full), 'one line each, clear of the border: ' + tag);
+    assert.ok(r.p[0] >= 7.5 && r.p[2] <= r.vw - 7.5 && r.p[1] >= 0 && r.p[3] <= r.vh, 'the whole card on the screen: ' + tag);
+    if (!a && w >= 360) assert.equal(r.col, false, 'the default words fit side by side: ' + tag);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('one set of words for who has been: the card, the list, the key, the note after a choice and the tooltip', { skip }, async () => {
+  for (const lang of ['en', 'zh']) {
+    const W = lang === 'en' ? { me: 'Me', wife: 'My +1', both: 'Both', none: 'Not yet' } : { me: '我', wife: 'Ta', both: '都去过', none: '还没去过' };
+    const { page, ctx, errors } = await openWith(DESKTOP, `?still=1&lang=${lang}#make`, draftOf({ marks: { FRA: 1, JPN: 3, ITA: 2 } }));
+    const chip = id => page.$eval(`#list .mrow[data-id="${id}"] .chip`, b => b.textContent);
+    assert.deepEqual([await chip('FRA'), await chip('ITA'), await chip('JPN'), await chip('BRA')], [W.me, W.wife, W.both, W.none], 'the list');
+    assert.deepEqual(await page.$$eval('#legend .lg', l => l.map(e => e.querySelector('.lw') ? e.querySelector('.lw').textContent : e.textContent)), [W.both, W.me, W.wife, W.none], 'the key');
+    await tapOn(page, false, 'FRA');
+    assert.deepEqual(await page.$$eval('#pop .po', bs => bs.map(b => b.textContent)), [W.me, W.wife, W.both], 'the card');
+    assert.equal(await page.$eval('#pop .pclr', b => b.textContent), W.none, '"Not yet" takes it off');
+    await choose(page, 2);
+    assert.match(await page.textContent('#mktoast'), new RegExp(' · ' + W.wife.replace('+', '\\+') + '$'), 'the note after a choice');
+    assert.equal(await chip('FRA'), W.wife);
+    const p = await spot(page, 'JPN'); await page.mouse.move(p.x, p.y); await page.waitForTimeout(150);
+    assert.match(await page.textContent('#tip'), new RegExp(' · ' + W.both + '$'), 'the tooltip');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('the list: one button a place, which opens the same card next to it (inside the panel on a computer); choosing marks, nothing moves; a second tap closes it', { skip }, async () => {
+  for (const [w, h] of [[1440, 900], [390, 844]]) {
+    const touch = w < 700, { page, ctx, errors } = await openWith(at(w, h), '?still=1&lang=en#make', draftOf({ marks: { FRA: 1 } }));
+    await page.$eval('#list .mrow[data-id="ALB"] .chip', b => b.scrollIntoView({ block: 'center' })); await page.waitForTimeout(150);
+    const before = await layout(page);
+    await page.$eval('#list .mrow[data-id="ALB"] .chip', b => b.click()); await page.waitForTimeout(100);
+    assert.ok(await popOpen(page));
+    const r = await page.evaluate(() => { const g = s => document.querySelector(s).getBoundingClientRect(), c = document.querySelector('#list .mrow[data-id="ALB"] .chip').getBoundingClientRect(), p = g('#pop'); return { p: [p.left, p.top, p.right, p.bottom], c: [c.left, c.top, c.right, c.bottom], side: [g('#side').left, g('#side').right], vw: innerWidth, name: document.querySelector('#pop .pn').textContent, focus: document.activeElement.closest('#pop') ? document.activeElement.dataset.k : '' }; });
+    assert.equal(r.name, 'Albania'); assert.equal(r.focus, '1');
+    assert.ok(r.p[3] <= r.c[1] + 0.5 || r.p[1] >= r.c[3] - 0.5, 'next to its button, not over it: ' + JSON.stringify(r));
+    if (!touch) assert.ok(r.p[0] >= r.side[0] + 7.5 && r.p[2] <= r.side[1] - 7.5, 'inside the panel: ' + JSON.stringify(r));
+    else assert.ok(r.p[0] >= 7.5 && r.p[2] <= r.vw - 7.5, JSON.stringify(r));
+    await choose(page, 3);
+    assert.deepEqual([await bits(page, 'ALB'), await popOpen(page), await page.$eval('#list .mrow[data-id="ALB"] .chip', b => b.textContent)], [3, false, 'Both']);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.mk), 'ALB', 'the focus goes back to the button');
+    // a second tap on the same button closes its card
+    const c = await page.$eval('#list .mrow[data-id="ALB"] .chip', b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    if (touch) { await page.touchscreen.tap(...c); await page.waitForTimeout(150); assert.ok(await popOpen(page)); await page.touchscreen.tap(...c); }
+    else { await page.mouse.click(...c); await page.waitForTimeout(150); assert.ok(await popOpen(page)); await page.mouse.click(...c); }
+    await page.waitForTimeout(150);
+    assert.equal(await popOpen(page), false, 'the second tap closes it');
+    assert.deepEqual(await layout(page), before, 'nothing moved');
+    if (!touch) { // the list scrolls in the panel: that closes the card
+      await page.$eval('#list .mrow[data-id="ALB"] .chip', b => b.click()); await page.waitForTimeout(100);
+      await page.$eval('#side', s => { s.scrollTop += 200; }); await page.waitForTimeout(150);
+      assert.equal(await popOpen(page), false, 'scrolling the list closes it');
+    }
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#list .pk, #list .mrow button:not(.chip)').length), 0, 'no other way to mark in the list');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('a shared map is read by somebody else: never "me" or "my"; typed names as typed (no capitals); no word alone on the last line; with no names it is not the author\'s map', { skip }, async () => {
+  const M1 = '#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM';
+  const cases = [
+    ['en', '&a=Ann', 'A shared map', 'Where Ann & their +1 have been', ['Both', 'Ann', 'Their +1']],
+    ['en', '&b=Kate', 'A shared map', 'Where Kate & their +1 have been', ['Both', 'Their +1', 'Kate']],
+    ['en', '', 'A shared map', 'Where two people have been', ['Both', 'Person A', 'Person B']],
+    ['en', '&p=1', 'A shared map', "Where they've been", ['Been']],
+    ['zh', '&a=Ann', '别人分享的地图', 'Ann和Ta去过的地方', ['都去过', 'Ann', 'Ta']],
+    ['zh', '', '别人分享的地图', '两个人去过的地方', ['都去过', '甲', '乙']],
+    ['zh', '&a=%E5%B0%8F%E6%98%8E%E5%90%8C%E5%AD%A6%E4%BB%AC', '别人分享的地图', '小明同学们和Ta去过的地方', ['都去过', '小明同学们', 'Ta']],
+  ];
+  for (const [w, h] of SIZES) for (const [lang, q, kicker, title, key] of cases) {
+    const { page, ctx, errors } = await open(at(w, h), `make/?still=1&lang=${lang}${M1}${q}`);
+    const r = await page.evaluate(() => {
+      const hh = document.querySelector('#h'), cs = getComputedStyle(hh), txt = hh.firstChild, n = txt.length, rg = document.createRange(), top = i => { rg.setStart(txt, i); rg.setEnd(txt, i + 1); return Math.round(rg.getBoundingClientRect().top); };
+      return { kicker: document.querySelector('#kicker').textContent, h: hh.textContent, tt: cs.textTransform, key: [...document.querySelectorAll('#legend .lw')].map(e => e.textContent), lastAlone: top(n - 1) !== top(n - 2), body: document.body.innerText };
+    });
+    const tag = `${w} ${lang} ${q}: ${JSON.stringify({ ...r, body: undefined })}`;
+    assert.deepEqual([r.kicker, r.h, r.key], [kicker, title, key], tag);
+    if (q && q !== '&p=1') assert.equal(r.tt, 'none', 'typed names keep their case: ' + tag);
+    if (lang === 'zh') assert.equal(r.tt, 'none', 'no capitals in a Chinese title: ' + tag);
+    assert.equal(r.lastAlone, false, 'the last character is not alone on its line: ' + tag);
+    if (lang === 'en') assert.ok(!/\b(my|me|I've|we've)\b/.test(r.h + ' ' + r.key.join(' ')), tag);
+    assert.notEqual(r.h.toLowerCase(), "where we've been", tag);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('first visit: the title is "Make your own map" and the key only "Not yet" until the question is answered; answering moves nothing at any width', { skip }, async () => {
+  for (const [w, h] of SIZES) for (const lang of ['en', 'zh']) for (const duo of [true, false]) {
+    const { page, ctx, errors } = await open(at(w, h), `?still=1&lang=${lang}#make`);
+    const s = () => page.evaluate(() => ({ h: document.querySelector('#h').textContent, key: [...document.querySelectorAll('#legend .lg')].map(e => e.textContent.replace(/\s*\d+$/, '')) }));
+    assert.deepEqual(await s(), { h: lang === 'en' ? 'Make your own map' : '做一张自己的地图', key: [lang === 'en' ? 'Not yet' : '还没去过'] }, `${w} ${lang}`);
+    const before = await layout(page, true);
+    await page.$eval(`#mkq .qa button[data-duo="${duo ? 1 : ''}"]`, b => b.click()); await page.waitForTimeout(200);
+    const after = await s();
+    assert.equal(after.h, lang === 'en' ? (duo ? "Where we've been" : "Where I've been") : (duo ? '我们去过的地方' : '我去过的地方'));
+    assert.ok(duo ? after.key.length === 4 || (w < 400 && after.key.length === 3) : after.key.length === 2, JSON.stringify(after)); // (a small phone may leave out "Not yet": the gold map says it)
+    assert.deepEqual(await layout(page, true), before, `${w} ${lang} ${duo ? 'two' : 'one'}: answering moved something`);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('nothing to share yet: the share buttons are off and say why (a computer); on a phone the bar is away, so the first question is whole on a 360x640 screen; the first mark brings it', { skip }, async () => {
+  for (const lang of ['en', 'zh']) {
+    const empty = lang === 'en' ? 'Mark a place on the map first, then share it.' : '先在地图上标一个地方，再分享。';
+    // a small phone, first visit
+    let { page, ctx, errors } = await open(at(360, 640), `?still=1&lang=${lang}#make`);
+    const r = await page.evaluate(() => { const g = s => document.querySelector(s).getBoundingClientRect(), a = document.querySelector('#acts'); return { q: [g('#mkq').top, g('#mkq').bottom], btns: [...document.querySelectorAll('#mkq button')].map(b => b.getBoundingClientRect().bottom), vh: innerHeight, vis: getComputedStyle(a).visibility, off: [...a.querySelectorAll('button')].every(b => b.disabled) }; });
+    assert.ok(r.q[1] <= r.vh && r.btns.every(b => b <= r.vh), 'the first question is whole on the screen: ' + JSON.stringify(r));
+    assert.deepEqual([r.vis, r.off], ['hidden', true], 'no share bar over it');
+    await tapOn(page, true, 'BRA'); // the card asks the question too: whole, above where the bar would be
+    const p = await page.evaluate(() => document.querySelector('#pop').getBoundingClientRect().bottom); assert.ok(p <= 640, 'the card is whole: ' + p);
+    await choose(page, 'q1'); await choose(page, 1); await page.waitForTimeout(400);
+    assert.deepEqual(await page.evaluate(() => { const a = document.querySelector('#acts'); return [getComputedStyle(a).visibility, [...a.querySelectorAll('button')].some(b => b.disabled), a.getBoundingClientRect().bottom <= innerHeight + 0.5]; }), ['visible', false, true], 'the first mark brings the bar');
+    assert.deepEqual(errors, []); await ctx.close();
+    // a computer: the buttons are there, off, with the reason under them
+    ({ page, ctx, errors } = await openWith(DESKTOP, `?still=1&lang=${lang}#make`, DRAFT));
+    const d = () => page.evaluate(() => ({ off: [...document.querySelectorAll('#acts button')].map(b => b.disabled), priv: document.querySelector('#acts .priv').textContent, vis: getComputedStyle(document.querySelector('#acts')).visibility }));
+    assert.deepEqual(await d(), { off: [true, true, true], priv: empty, vis: 'visible' });
+    await page.evaluate(() => { window.__tracked = []; addEventListener('been:track', e => window.__tracked.push(e.detail)); });
+    await page.click('#actcopy', { force: true }); assert.deepEqual(await page.evaluate(() => window.__tracked), [], 'a button that is off does nothing');
+    const before = await layout(page);
+    await listMark(page, 'FRA', 1);
+    assert.deepEqual(await d(), { off: [false, false, false], priv: lang === 'en' ? 'Nothing is uploaded: the link is the whole map.' : '不上传，链接就是整张图。', vis: 'visible' });
+    assert.deepEqual(await layout(page), before, 'switching them on moves nothing');
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('the key on a phone with long names: never cut short, 8px clear of the whole-map button; one or two rows, decided by the names (a mark never changes it)', { skip }, async () => {
+  for (const w of [360, 390]) for (const lang of ['en', 'zh']) for (const [a, b] of [['', ''], ['Alexandra', 'Christopher'], ['WWWWWWWWWWWW', '欧阳娜娜娜娜娜娜娜娜娜娜']]) for (const hash of ['#make', 'view']) {
+    const path = hash === '#make' ? `?still=1&lang=${lang}#make` : `make/?still=1&lang=${lang}#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM${a ? '&a=' + encodeURIComponent(a) : ''}${b ? '&b=' + encodeURIComponent(b) : ''}`;
+    const { page, ctx, errors } = await openWith(at(w, w === 360 ? 640 : 844), path, draftOf({ a, b, marks: { FRA: 1 } }));
+    const k = () => page.evaluate(() => {
+      const z = [...document.querySelectorAll('#zoom button')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()), g = e => e.getBoundingClientRect();
+      const items = [...document.querySelectorAll('#legend .lg')];
+      return { cut: [...document.querySelectorAll('#legend .lw')].filter(e => e.scrollWidth > e.clientWidth + 0.5).length, near: items.filter(e => z.some(r => g(e).right > r.left - 8 + 0.5 && g(e).bottom > r.top && g(e).top < r.bottom)).map(e => e.textContent), outside: items.filter(e => g(e).right > innerWidth).length, h: g(document.querySelector('#legend')).height, two: document.querySelector('#legend').classList.contains('two') };
+    });
+    const r = await k(), tag = `${w} ${lang} ${a || 'default'} ${hash}: ${JSON.stringify(r)}`;
+    assert.deepEqual([r.cut, r.near, r.outside], [0, [], 0], tag);
+    if (!a) assert.equal(r.two, false, 'the default names fit in one row: ' + tag);
+    if (hash === '#make') { const before = await layout(page); await tapOn(page, true, 'BRA'); await choose(page, 3); await tapOn(page, true, 'CHN'); await choose(page, 2); assert.deepEqual(await k(), r, 'marking changed the key: ' + tag); assert.deepEqual(await layout(page), before, tag); }
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('/trip/ with a map started in this browser: the way in says "Continue your map · 2" (on a phone "Your map · 2", beside the tabs)', { skip }, async () => {
+  for (const [w, h] of SIZES) for (const lang of ['en', 'zh']) {
+    const { page, ctx, errors, go } = await openWith(at(w, h), `?still=1&lang=${lang}`, draftOf({ marks: { FRA: 1, JPN: 3 } }));
+    const r = await page.evaluate(() => { const c = document.querySelector('#mkcta'), t = document.querySelector('#tabs').getBoundingClientRect(), b = c.getBoundingClientRect(); return { text: c.innerText, aria: c.getAttribute('aria-label'), row: Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) < 2, src: document.querySelector('#srca').textContent }; });
+    const long = lang === 'en' ? 'Continue your map · 2' : '接着做你的图 · 2', short = lang === 'en' ? 'Your map · 2' : '你的图 · 2';
+    assert.ok([long, short].includes(r.text), `${w} ${lang}: ${r.text}`); if (w === 360 && lang === 'en') assert.equal(r.text, short, 'a small phone: the short words');
+    assert.deepEqual({ ...r, text: undefined }, { text: undefined, aria: long, row: true, src: (lang === 'en' ? 'Continue your map' : '接着做你的图') + ' →' }, `${w} ${lang}: beside the tabs`);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+  const { page, ctx } = await open(at(390, 844), '?still=1&lang=en');
+  assert.equal(await page.$eval('#mkcta', c => c.textContent), 'Make your own', 'no map in this browser: as before');
+  await ctx.close();
 });
