@@ -69,7 +69,7 @@ npm i --no-save playwright-core && node --test tests/*.test.mjs   # also in Chro
 
 ## Colours
 
-Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife`. Change the values there and the map, the key and the list follow.
+Every colour on the page and on the map is a CSS variable at the top of `style.css`. There are two palettes, each in light and dark: macaron (the default) and morandi (`<html data-palette="morandi">`, or add `?pal=morandi` to the address to try it). The three colours that say who has been to a place are `--w-both`, `--w-me` and `--w-wife` (green, purple and orange). Change the values there and the map, the key, the list and the saved pictures follow; the words for the three colours in the About text are `HUE` at the top of `i18n.js`. `tests/palette.test.mjs` checks a new set: no red with a blue (a US map in red and blue reads as an election map), and every pair far enough apart, also for colour-blind eyes.
 
 ## Files
 
