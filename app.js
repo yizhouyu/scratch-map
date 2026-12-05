@@ -740,7 +740,7 @@ function setupMine() {
   // the side: a search box over the list, the actions at the bottom, a few plain words
   const find = el('div'); find.id = 'find';
   const fq = el('input'); fq.id = 'findq'; fq.type = 'search'; fq.autocomplete = 'off'; fq.oninput = () => mkList();
-  find.append(fq); $('#pick').after(find);
+  find.append(fq); $('#list').before(find); // (under the bar over the list on a computer; on a phone that bar is up by the map)
   const foot = el('div'); foot.id = 'mkfoot';
   const clear = el('button', 'go'); clear.type = 'button'; clear.id = 'mkclear';
   let sure = 0; clear.onclick = () => {
@@ -782,12 +782,20 @@ function setBrush(b) {
   if (b === brush) return;
   brush = b; brushBar(); if (!picked) pickNote(null);
 }
+// Making, on a phone: the bar that names the place just tapped sits between the choice and the map, in the part that stays
+// on the screen, so the place shows without scrolling and is never under the buttons at the bottom. On a computer it stays over the list.
+function placePick() {
+  const p = $('#pick');
+  if (MODE === 'make' && narrow.matches) { if (p.parentElement !== $('#app')) $('#brush').after(p); }
+  else if (p.parentElement !== $('#side')) $('#mk').after(p);
+}
 // a small note over the map after a tap that marked something: the place and who has been to it now; it fades by itself
 let toastT = 0;
 function toast(id) {
   const n = $('#mktoast'), c = cat(id);
   n.textContent = ''; n.append(el('i', 'sw ' + (c ? 'w-' + c : 'foil')), el('span', '', name(id) + ' · ' + status(id)));
   n.hidden = false; n.classList.remove('out');
+  const p = $('#pick'); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); // (the bar that names the place lights up once)
   clearTimeout(toastT); toastT = setTimeout(() => n.classList.add('out'), 1800);
 }
 function mineTexts() { // the words of the parts above, in the language of the page
@@ -808,6 +816,7 @@ function mineTexts() { // the words of the parts above, in the language of the p
 async function start() {
   if (qs.get('cover') === '1') document.body.classList.add('cover'); // the picture for link previews
   if (MINE) document.body.classList.add('mine', MODE === 'make' ? 'mk' : 'mv'); // (before the map loads: the bar above it is in place from the start)
+  placePick();
   texts();
   $('#load').textContent = t.loading;
   let data;
@@ -865,7 +874,7 @@ async function start() {
   $('#lang').onclick = () => { S.lang = S.lang === 'zh' ? 'en' : 'zh'; store.set('been.lang', S.lang); track('switch_lang', { to: S.lang }, [S.lang]); update(); if ($('#about').open) about(); };
   $('#theme').onclick = () => { const n = themeName() === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = n; store.set('theme', n); update(); };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => update());
-  narrow.addEventListener('change', () => { update(); map.refit(); });
+  narrow.addEventListener('change', () => { placePick(); update(); map.refit(); });
   short.addEventListener('change', () => { update(); map.refit(); });
   addEventListener('resize', () => { if (narrow.matches) fitStage(); placeCard(); });
   addEventListener('scroll', () => { if (!$('#card').hidden) placeCard(); }, { passive: true });

@@ -88,8 +88,11 @@ for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
       await still('choosing a person');
       await tapOn(page, touch, id);
       assert.equal(await bits(page, id), 1, `${lang} ${v}: a tap with the first person chosen`);
-      assert.ok(await page.evaluate(() => { const n = document.querySelector('#mktoast'); return !n.hidden && getComputedStyle(n).position === 'absolute'; }));
-      assert.ok((await page.textContent('#mktoast')).includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)));
+      // what the tap did: a note over the map on a computer; on a phone the bar right above the map says it (and lights up once)
+      const said = touch ? '#pick' : '#mktoast';
+      if (!touch) assert.ok(await page.evaluate(() => { const n = document.querySelector('#mktoast'); return !n.hidden && getComputedStyle(n).position === 'absolute'; }));
+      assert.ok((await page.textContent(said)).includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)));
+      assert.ok((await page.textContent(said)).includes(await page.evaluate(id => window.__been.mine && document.querySelector('#pick .pst').textContent, id)));
       await still('marking');
       await tapOn(page, touch, id);
       assert.equal(await bits(page, id), 0, 'the same choice again takes it off');
@@ -112,13 +115,37 @@ for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   });
 }
 
+test('phone (360 and 390, zh and en): the place just tapped shows whole, right above the map, without scrolling and not under the buttons at the bottom', { skip }, async () => {
+  for (const w of [360, 390]) for (const lang of ['zh', 'en']) for (const [v, id] of [['us', 'US-TX'], ['world', 'BRA'], ['cn', 'CN-HI']]) {
+    const { page, ctx, errors } = await open(Object.assign({}, PHONE, { viewport: { width: w, height: w === 360 ? 740 : 844 } }), `?still=1&theme=light&lang=${lang}&v=${v}#make`);
+    const before = await layout(page);
+    for (const scroll of [0, 700]) {
+      await page.evaluate(y => scrollTo(0, y), scroll); await page.waitForTimeout(150);
+      const was = await page.evaluate(() => scrollY);
+      await tapOn(page, true, id);
+      const r = await page.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect(), p = box('#pick'), lines = [...document.querySelectorAll('#pick .pline, #pick .pcap')].map(e => [e.scrollWidth <= e.clientWidth + 1, e.getBoundingClientRect().bottom <= p.bottom + 0.5]);
+        return { p: [p.top, p.bottom], brush: box('#brush').bottom, stage: box('#stage').top, acts: box('#acts').top, y: scrollY, text: document.querySelector('#pick').textContent, lines };
+      });
+      assert.equal(r.y, was, 'the page did not scroll');
+      assert.ok(Math.abs(r.p[0] - r.brush) < 1.5 && Math.abs(r.p[1] - r.stage) < 1.5 && r.p[1] < r.acts, `${w} ${lang} ${v} ${scroll}: ${JSON.stringify(r)}`);
+      assert.ok(r.text.includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)) && r.text.includes('★'), r.text);
+      assert.deepEqual(r.lines.flat().every(Boolean), true, `${w} ${lang} ${v}: the name and the capital line are whole: ${JSON.stringify(r.lines)}`);
+      await tapOn(page, true, id); // (put it away again)
+    }
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(150);
+    assert.deepEqual(await layout(page), before, `${w} ${lang} ${v}: something moved`);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('phone: the choice stays in sight above the map while the page scrolls', { skip }, async () => {
   const { page, ctx, errors } = await open(PHONE, '?still=1&theme=light&lang=en#make');
   await brush(page, 2);
   await page.evaluate(() => scrollTo(0, 900)); await page.waitForTimeout(200);
   const r = await page.evaluate(() => { const b = document.querySelector('#brush').getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect(), t = document.querySelector('#top').getBoundingClientRect(); return { b: [b.top, b.bottom], s: s.top, t: t.bottom, y: scrollY }; });
   assert.ok(r.y > 0, 'the page scrolled');
-  assert.ok(Math.abs(r.b[0] - r.t) < 2 && Math.abs(r.s - r.b[1]) < 2, JSON.stringify(r));
+  assert.ok(Math.abs(r.b[0] - r.t) < 2 && r.s > r.b[1] && r.s - r.b[1] < 46, JSON.stringify(r)); // (between them only the 44px bar that names the place)
   await tapOn(page, true, 'USA'); assert.equal(await bits(page, 'USA'), 2);
   assert.deepEqual(errors, []); await ctx.close();
 });
