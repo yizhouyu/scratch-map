@@ -11,6 +11,8 @@
 //                { handle: 'you', url: 'https://x.com/you' }
 //   shareX     true = a "Post on X" button next to "Copy link": it opens X's own compose box with the current result and link.
 //              Nothing is read from the visitor, nothing is sent anywhere until they press it.
+//   moreMaps   [] = nothing. Links to other maps of yours, at the end of About and in the line under the list:
+//                [{ en: 'Visa map', zh: '签证地图', href: '/demo/visa/' }, …]
 //
 // The author's own site keeps its settings in his homepage repository (tools/trip_site.js), which replaces this file when the page is
 // published there. Delete or replace this file's values for your own copy.
@@ -18,4 +20,5 @@ export const SITE = {
   analytics: null,
   credit: null,
   shareX: true,
+  moreMaps: [],
 };
