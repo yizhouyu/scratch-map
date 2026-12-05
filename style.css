@@ -262,6 +262,7 @@ body.mk #app{grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"sta
 #brush{grid-area:brush;display:flex;padding:0 28px 18px;border-left:1px solid var(--line);background:var(--bg)}
 #brush button{flex:1 1 auto;min-width:0;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;border:1px solid var(--ink);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
 #brush button+button{border-left:0}
+#brush button[data-b="0"],#brush button[data-b="3"]{flex:none} /* only the names give way (cut short with an ellipsis): "Just looking" and "Both" are always whole */
 #brush button span{overflow:hidden;text-overflow:ellipsis}
 #brush button.on{background:var(--ink);color:var(--bg)}
 #brush button:not(.on):hover{background:var(--bg-2)}
