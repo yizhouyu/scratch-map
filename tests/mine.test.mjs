@@ -1,8 +1,8 @@
-// "Make your own map": the link format (no browser, no dependencies):  node --test tests/*.test.mjs
+// "Make your own map": the link format, and finding a place by what is typed (no browser, no dependencies):  node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LISTS, VERSION, encode, decode, clean, blank } from '../mine.js';
+import { LISTS, VERSION, encode, decode, clean, blank, fold, findPlaces } from '../mine.js';
 
 const json = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 
@@ -66,4 +66,63 @@ test('a name is one line of plain text, at most 12 characters, with no hidden or
   assert.equal(clean('<img src=x onerror=alert(1)>'), '<img src=x o', 'kept as text (the page never reads it as markup)');
   const d = decode('#m=1&a=' + encodeURIComponent('‮evil⁦' + 'x'.repeat(40)) + '&b=%3Cb%3E');
   assert.equal(d.a, 'evil' + 'x'.repeat(8)); assert.equal(d.b, '<b>');
+});
+
+/* ---------- finding a place by what is typed: the search box over the map and the list of the maker use this ---------- */
+const AL = json('aliases.json');
+const item = (p, id) => ({ id, names: [p.zh, p.en], codes: [id, id.replace(/^(US|CN)-/, ''), p.ab, p.a2], aliases: AL[id] || [] });
+const places = json('places.json'), states = json('us-states.json').states, provinces = json('cn-provinces.json').provinces;
+const SCOPE = {
+  world: places.map(p => item(p, p.id)),
+  us: [...states.map(p => item(p, p.id)), ...['PRI', 'VIR'].map(id => item(places.find(p => p.id === id), id))],
+  cn: provinces.map(p => item(p, p.id)),
+};
+const ids = (scope, q) => findPlaces(q, SCOPE[scope]).map(h => h.id);
+
+test('a name, a code, a short form and a nickname all find the place; the best answer comes first', () => {
+  const first = { // [map, typed, the place that must come first]
+    us: [['CA', 'US-CA'], ['ca', 'US-CA'], ['California', 'US-CA'], ['cal', 'US-CA'], ['加州', 'US-CA'], ['加利福尼亚', 'US-CA'], ['加', 'US-CA'], ['德州', 'US-TX'], ['TX', 'US-TX'], ['dc', 'US-DC'], ['Washington DC', 'US-DC'], ['华府', 'US-DC'], ['Washington State', 'US-WA'], ['纽约', 'US-NY'], ['NY', 'US-NY'], ['new york', 'US-NY'], ['北卡', 'US-NC'], ['PR', 'PRI'], ['波多黎各', 'PRI'], ['USVI', 'VIR'], ['麻省', 'US-MA']],
+    world: [['UK', 'GBR'], ['uk', 'GBR'], ['英国', 'GBR'], ['Britain', 'GBR'], ['England', 'GBR'], ['United Kingdom', 'GBR'], ['USA', 'USA'], ['US', 'USA'], ['U.S.', 'USA'], ['美国', 'USA'], ['America', 'USA'], ['United States of America', 'USA'], ['Turkey', 'TUR'], ['turkiye', 'TUR'], ['Holland', 'NLD'], ['Burma', 'MMR'], ['Ivory Coast', 'CIV'], ["cote d'ivoire", 'CIV'], ['cote d ivoire', 'CIV'], ['Czech Republic', 'CZE'], ['UAE', 'ARE'], ['阿联酋', 'ARE'], ['Korea', 'KOR'], ['韩国', 'KOR'], ['JPN', 'JPN'], ['japan', 'JPN'], ['日本', 'JPN'], ['JAPAN', 'JPN'], ['Antigua and Barbuda', 'ATG'], ['Trinidad and Tobago', 'TTO'], ['Curacao', 'CUW'], ['sao tome', 'STP'], ['Congo-Kinshasa', 'COD'], ['DRC', 'COD'], ['Macau', 'MAC'], ['香港', 'HKG'], ['台湾', 'TWN'], ['Saint Lucia', 'LCA'], ['st lucia', 'LCA']],
+    cn: [['SC', 'CN-SC'], ['sichuan', 'CN-SC'], ['四川', 'CN-SC'], ['川', 'CN-SC'], ['蜀', 'CN-SC'], ['四川省', 'CN-SC'], ['Szechuan', 'CN-SC'], ['广东', 'CN-GD'], ['粤', 'CN-GD'], ['Guangdong', 'CN-GD'], ['Canton', 'CN-GD'], ['内蒙古', 'CN-NM'], ['Inner Mongolia', 'CN-NM'], ['新疆维吾尔自治区', 'CN-XJ'], ['Tibet', 'CN-XZ'], ['Xizang', 'CN-XZ'], ['西藏', 'CN-XZ'], ['沪', 'CN-SH'], ['上海市', 'CN-SH'], ['Peking', 'CN-BJ'], ['HK', 'CN-HK'], ['澳门', 'CN-MO']],
+  };
+  for (const [scope, list] of Object.entries(first)) for (const [q, want] of list) assert.equal(ids(scope, q)[0], want, `${scope} "${q}": ${ids(scope, q).slice(0, 4)}`);
+});
+
+test('a name that starts with what was typed comes before one that only has it in a later word, and that before one that has it inside', () => {
+  const r = findPlaces('new', SCOPE.us), tier = h => h.rank;
+  assert.deepEqual(r.map(h => h.id).slice(0, 4), ['US-NH', 'US-NJ', 'US-NM', 'US-NY'].sort((a, b) => states.find(x => x.id === a).en.length - states.find(x => x.id === b).en.length || (a < b ? -1 : 1)));
+  assert.ok(r.every(h => tier(h) <= 1), 'only names that start with it');
+  const w = findPlaces('land', SCOPE.world); // Poland, Iceland… hold it inside: found, after anything that starts with it
+  assert.ok(w.some(h => h.id === 'ISL') && w.every(h => h.rank === 3 || h.rank <= 2), 'inside matches are the last rank');
+  const k = findPlaces('korea', SCOPE.world); // "Korea" is a nickname of South Korea; North Korea has it in a later word
+  assert.deepEqual(k.map(h => h.id), ['KOR', 'PRK']);
+});
+
+test('upper and lower case do not matter; accents, full stops, hyphens, apostrophes and & are read the way a person means them', () => {
+  assert.equal(fold('Türkiye'), 'turkiye'); assert.equal(fold('Côte d’Ivoire'), 'cote d ivoire'); assert.equal(fold('U.S.'), 'us');
+  assert.equal(fold('Guinea-Bissau'), 'guinea bissau'); assert.equal(fold('Antigua & Barbuda'), 'antigua and barbuda'); assert.equal(fold('刚果（金）'), '刚果金');
+  assert.deepEqual(ids('world', 'GERMANY'), ids('world', 'germany')); assert.equal(ids('world', 'ÅLAND')[0], 'ALA');
+  assert.deepEqual(ids('world', '刚果金'), ['COD']); assert.deepEqual(ids('world', '刚果'), ['COD', 'COG'], 'both Congos');
+});
+
+test('a short text is read from the start only: "us" finds the United States, not Russia or Cyprus', () => {
+  assert.deepEqual(ids('world', 'us'), ['USA', 'VIR'], 'the United States, then the U.S. Virgin Islands (a name that starts with it); not Russia, Cyprus, Belarus…');
+  assert.deepEqual(ids('world', 'uk'), ['GBR', 'UKR'], 'the UK, then Ukraine; nothing with the letters inside');
+  assert.deepEqual(ids('world', 'z'), ['ZMB', 'ZWE', 'NZL'], 'one letter: names that start with it, then a word that starts with it (New Zealand); never the middle of a word');
+  assert.deepEqual(ids('world', ''), []); assert.deepEqual(ids('world', '   '), []); assert.deepEqual(ids('world', 'qqqq'), []);
+});
+
+test('an alias is read from its start, so the long form of one place never finds another ("加州" is not in 阿拉斯加州)', () => {
+  assert.deepEqual(ids('us', '加州'), ['US-CA']);
+  assert.deepEqual(ids('us', '州').length > 0, true, 'names still match inside');
+});
+
+test('every place of every map can be found by its own names and its own code', () => {
+  for (const list of Object.values(SCOPE)) for (const p of list) {
+    assert.ok(ids(list === SCOPE.world ? 'world' : list === SCOPE.us ? 'us' : 'cn', p.names[0]).includes(p.id), p.id + ' by its Chinese name');
+    assert.equal(ids(list === SCOPE.world ? 'world' : list === SCOPE.us ? 'us' : 'cn', p.names[1])[0] === p.id || findPlaces(p.names[1], list).filter(h => h.rank === 0).some(h => h.id === p.id), true, p.id + ' by its English name');
+  }
+  for (const p of SCOPE.us.filter(x => x.id.startsWith('US-'))) assert.equal(ids('us', p.id.slice(3))[0], p.id, p.id + ' by its postal code');
+  for (const p of SCOPE.cn) assert.equal(ids('cn', p.id.slice(3))[0], p.id, p.id + ' by its two letters');
+  for (const p of SCOPE.world) assert.equal(ids('world', p.id)[0], p.id, p.id + ' by its three letters');
 });

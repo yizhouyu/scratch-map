@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { decodeWorld } from '../geo.js';
 import { T } from '../i18n.js';
 import { TRIPS } from '../visited.js';
+import { findPlaces, fold } from '../mine.js';
 
 const json = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const caps = json('capitals.json'), places = json('places.json'), world = decodeWorld(json('world.json'));
@@ -92,4 +93,23 @@ test('index.html names no address of its own: no noindex, no canonical, no og:ur
 test('site.js ships with counting and the credit off, so a copy sends nothing to anybody and carries no name', async () => {
   const { SITE } = await import('../site.js');
   assert.equal(SITE.analytics, null); assert.equal(SITE.credit, null); assert.equal(SITE.shareX, true);
+});
+
+// ---- aliases: the other names people type into the search box (data/aliases.json; never shown on the page)
+test('aliases belong to places that exist, say something new, and never name another place of the same map', () => {
+  const al = json('aliases.json'), states = json('us-states.json').states, provinces = json('cn-provinces.json').provinces;
+  const all = new Map([...places, ...states, ...provinces].map(p => [p.id, p]));
+  const item = (p, id) => ({ id, names: [p.zh, p.en], codes: [id, id.replace(/^(US|CN)-/, ''), p.ab, p.a2], aliases: al[id] || [] });
+  const maps = { world: places.map(p => item(p, p.id)), us: [...states.map(p => item(p, p.id)), ...['PRI', 'VIR'].map(id => item(all.get(id), id))], cn: provinces.map(p => item(p, p.id)) };
+  for (const [id, list] of Object.entries(al)) {
+    assert.ok(all.has(id), id + ' is not a place');
+    assert.ok(Array.isArray(list) && list.length, id + ' has no aliases');
+    const p = all.get(id), own = new Set([p.zh, p.en, id, p.ab].filter(Boolean).map(fold));
+    assert.equal(new Set(list.map(fold)).size, list.length, id + ' repeats an alias');
+    for (const a of list) { assert.ok(typeof a === 'string' && a.trim() === a && fold(a), id + ': ' + JSON.stringify(a)); assert.ok(!own.has(fold(a)), `${id}: "${a}" is its name already`); }
+  }
+  for (const [map, list] of Object.entries(maps)) for (const p of list) for (const a of p.aliases) {
+    const clash = findPlaces(a, list).filter(h => h.rank === 0 && h.id !== p.id).map(h => h.id);
+    assert.deepEqual(clash, [], `${map}: "${a}" of ${p.id} is also exactly the name or code of ${clash}`);
+  }
 });
