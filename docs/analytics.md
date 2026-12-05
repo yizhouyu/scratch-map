@@ -64,19 +64,22 @@
 | `replay_map` | `trip/replay_map/<view>` | view | 有多少人点「再放一遍」 |
 | `switch_lang` | `trip/switch_lang/<en|zh>` | to | 有多少人切换语言（to 是切到哪种） |
 | `open_about` | `trip/open_about/nav` | from | 有多少人看「说明」 |
-| `copy_link` | `trip/copy_link/<view|make>` | scope | **传播**：复制了链接（view：他的地图；make：访客自己做的地图） |
+| `copy_link` | `trip/copy_link/<view|make|short>` | scope | **传播**：复制了链接（view：他的地图；make：访客自己做的地图；short：复制了短链接） |
 | `share_x` | `trip/share_x/<view|make>` | scope, view | **传播**：点了「发到 X」（只记点击，不知道发没发出去） |
 | `save_image` | `trip/save_image/make` | scope | **传播**：存了自己做的地图的图 |
 | `follow_x` | `trip/follow_x` | where | **涨粉**：点了页脚的「做的人 @…」 |
 | `make_your_own` | `trip/make_your_own`（名单下面的链接）、`trip/make_your_own/top`（第一屏、标签页旁边的按钮） | from（只有第一屏的按钮带） | 点了「做一张自己的」；两个入口分开看，就知道第一屏的按钮有没有用 |
 | `open_maker` | `trip/open_maker` | | 打开了制作模式（每个浏览器会话一次） |
-| `open_shared` | `trip/open_shared` | | 打开了别人分享的地图 |
+| `open_shared` | `trip/open_shared`、`trip/open_shared/short` | scope（短链接才带） | 打开了别人分享的地图（short：从短链接打开的） |
+| `make_short_link` | `trip/make_short_link` | | 生成了短链接（只有 site.js 打开了 shortLinks 才有这个按钮） |
+| `delete_short_link` | `trip/delete_short_link` | | 删除了自己的短链接 |
 | `remix_map` | `trip/remix_map` | | 在别人的图基础上改 |
 
 这页没有「存图」（他的地图）、「发现错误告诉我」、「打开 GitHub」三个按钮，所以他的地图不发这几个事件；签证地图有。
 
 ## 四、隐私：怎么处理的
 
+- **短链接的页面**（`<网站>/m/<id>`）：统计里只记成 `/m/` 一页，不记是哪个 id；Cloudflare 的 beacon 在这种页面上不加载（它会读整个网址）。
 - **只发短代码**：所有值都过同一个过滤（只留字母、数字和 `_ . -`，最长 40 个字符），所以打字内容、网址里的未知参数、带空格的文字发不出去。**搜索框里打的字**也一样：页面只告诉统计「有人搜了」和「选中了哪个地点代码」，打的字不会交给 `track.js`（测试检查：搜 `brazil`、`xyzzy` 之后，所有事件、GoatCounter 和 Google tag 收到的内容里都没有这些字）。utm 的值也过这个过滤并转小写。
 - **访客自己做的地图（网址 `#` 后面的内容）和名字一个字也不发**：制作模式只发动作名（`mine.js` 派发的事件只带名字，不带地点和人名）；Google tag 的 `page_location` 去掉 `#` 后面的部分；这样的页面不加载 Cloudflare 信标；GoatCounter 只记路径。
 - referrer 只取域名，不要路径和查询（`https://t.co/abc?token=…` 只发 `t.co`）。
