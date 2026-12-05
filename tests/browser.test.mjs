@@ -268,3 +268,37 @@ test('a sentence never says that 0 of something', { skip }, async () => {
   });
   assert.deepEqual(bad, []); await ctx.close();
 });
+
+// The US map names the Pacific, the Atlantic and the Gulf of America: on the sea only (never over a state, a neighbour or an inset),
+// whole (inside the canvas, never under the key or the buttons), and a name that has no room is left out, not cut.
+test('the US map names its seas: on open water, whole, never under the key; on a phone only the ones with room', { skip }, async () => {
+  const want = { en: ['PACIFIC OCEAN', 'ATLANTIC OCEAN', 'GULF OF AMERICA'], zh: ['太平洋', '大西洋', '美国湾'] };
+  for (const [name, opts, all] of [['desktop', DESKTOP, true], ['wide', { viewport: { width: 1920, height: 1080 } }, true], ['phone', PHONE, false], ['short phone', SHORT, false]]) for (const lang of ['en', 'zh']) {
+    const { page, ctx, errors } = await open(opts, `lang=${lang}&v=us`);
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(() => {
+      const { scenes, map } = window.__been, u = scenes.us, st = map.state(), cv = document.querySelector('#map'), m = cv.getBoundingClientRect();
+      const c2 = document.createElement('canvas').getContext('2d');
+      const bad = [];
+      const covers = ['#legend', '#zoom', '#home'].map(s => document.querySelector(s)).filter(e => e && e.offsetParent).map(e => e.getBoundingClientRect());
+      for (const s of st.waterSpot) {
+        if (s.x - s.w < 0 || s.x + s.w > st.cw || s.y - s.h < 0 || s.y + s.h > st.ch) bad.push(s.text + ': outside the canvas');
+        for (const c of covers) if (m.left + s.x + s.w > c.left && m.left + s.x - s.w < c.right && m.top + s.y + s.h > c.top && m.top + s.y - s.h < c.bottom) bad.push(s.text + ': under something');
+        for (let i = 0; i <= 12; i++) for (let j = 0; j <= 4; j++) { // a fine grid over the words, in map units
+          const mx = (s.x - s.w + 4 + (2 * s.w - 8) * i / 12 - st.tx) / st.k, my = (s.y - s.h + 2 + (2 * s.h - 4) * j / 4 - st.ty) / st.k;
+          const f = u.feats.find(f => c2.isPointInPath(f.path, mx, my));
+          if (f) bad.push(s.text + ': over ' + f.pid);
+          if (u.context && c2.isPointInPath(u.context, mx, my)) bad.push(s.text + ': over a neighbour');
+          if (u.frames.some(fr => mx >= fr.box[0] && mx <= fr.box[2] && my >= fr.box[1] && my <= fr.box[3])) bad.push(s.text + ': in an inset');
+        }
+      }
+      return { names: st.waterSpot.map(s => s.text), bad: [...new Set(bad)] };
+    });
+    const where = `${name} ${lang}`;
+    assert.deepEqual(r.bad, [], where);
+    assert.equal(new Set(r.names).size, r.names.length, where + ': a name twice ' + r.names);
+    for (const n of r.names) assert.ok(want[lang].includes(n), where + ': ' + n);
+    if (all) assert.deepEqual([...r.names].sort(), [...want[lang]].sort(), where);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
