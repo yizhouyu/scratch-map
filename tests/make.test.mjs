@@ -46,14 +46,17 @@ const tapOn = async (page, touch, id) => { const p = await spot(page, id); if (t
 const layout = page => page.evaluate(() => {
   const q = n => Math.round(n * 10) / 10, st = window.__been.map.state();
   const r = s => [...document.querySelectorAll(s)].slice(0, 12).map(e => { const b = e.getBoundingClientRect(); return [s, q(b.x), q(b.y), q(b.width), q(b.height)].join(' '); });
-  return { boxes: ['#top', '#head', '#stage', '#map', '#side', '#mk', '#pick', '#find', '#legend', '#acts', '#list li'].flatMap(r), scroll: [scrollX, scrollY, document.querySelector('#side').scrollTop, document.documentElement.scrollHeight], view: [st.k.toFixed(4), Math.round(st.tx), Math.round(st.ty)] };
+  return { boxes: ['#top', '#head', '#brush', '#brush button', '#stage', '#map', '#side', '#mk', '#pick', '#find', '#legend', '#acts', '#list li'].flatMap(r), scroll: [scrollX, scrollY, document.querySelector('#side').scrollTop, document.documentElement.scrollHeight], view: [st.k.toFixed(4), Math.round(st.tx), Math.round(st.ty)] };
 });
+// the bar above the map: what a tap does (0 just looking, 1 the first person, 2 the second, 3 both)
+const brush = async (page, b) => { await page.$eval(`#brush button[data-b="${b}"]`, x => x.click()); await page.waitForTimeout(100); }; // (a direct click: page.click would scroll it into view itself)
+const chosen = page => page.$$eval('#brush button', bs => bs.map(b => (b.classList.contains('on') ? '*' : '') + b.dataset.b + (b.getAttribute('aria-checked') === 'true' ? '!' : '')).join(' '));
 const SHARED = 'make/?still=1#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM.gAAAAAAQ&a=%E5%B0%8F%E6%98%8E&b=Kate';
 
 test('no # in the address: the map of visited.js, as before; the link under the list opens the maker', { skip }, async () => {
   const { page, ctx, errors } = await open(DESKTOP, '?still=1&lang=zh');
   assert.equal(await page.evaluate(() => window.__been.MODE), 'own');
-  assert.ok(await page.evaluate(() => !document.body.classList.contains('mine') && document.querySelector('#mk').hidden && !document.querySelector('#acts') && location.hash === ''));
+  assert.ok(await page.evaluate(() => !document.body.classList.contains('mine') && document.querySelector('#mk').hidden && document.querySelector('#brush').hidden && !document.querySelector('#acts') && location.hash === ''));
   assert.equal(await page.getAttribute('#srca', 'href'), '#make');
   await page.click('#srca'); await ready(page);
   assert.equal(await page.evaluate(() => window.__been.MODE), 'make');
@@ -62,25 +65,96 @@ test('no # in the address: the map of visited.js, as before; the link under the 
 
 for (const [name, opts] of [['desktop', DESKTOP], ['phone', PHONE]]) {
   const touch = !!opts.hasTouch;
-  test(`${name}: each tap moves a place on one kind (me, the other, both, not yet), and nothing on the page moves`, { skip }, async () => {
+  test(`${name}: "just looking" by default, so a tap only shows a place; with someone chosen above the map a tap marks them, a second tap takes them off; nothing on the page moves`, { skip }, async () => {
     for (const lang of ['zh', 'en']) for (const [v, id] of [['world', 'MEX'], ['us', 'US-TX'], ['cn', 'CN-SC']]) {
       const { page, ctx, errors } = await open(opts, `?still=1&theme=light&lang=${lang}&v=${v}#make`);
-      const before = await layout(page), seen = [];
-      for (let i = 0; i < 4; i++) { await tapOn(page, touch, id); seen.push(await bits(page, id)); assert.deepEqual(await layout(page), before, `${lang} ${v}: tap ${i + 1} moved something`); }
-      assert.deepEqual(seen, [1, 2, 3, 0], `${lang} ${v}`);
+      const before = await layout(page), still = async what => assert.deepEqual(await layout(page), before, `${lang} ${v}: ${what} moved something`);
+      assert.equal(await chosen(page), '*0! 1 2 3', 'four choices, "just looking" chosen');
+      if (touch) for (const b of await page.$$eval('#brush button', bs => bs.map(b => b.getBoundingClientRect()))) assert.ok(b.height >= 44 && b.width >= 44, JSON.stringify(b));
+      // just looking: the place is shown (its name, who has been, its capital), nothing is marked, no note over the map
+      await tapOn(page, touch, id);
+      assert.equal(await bits(page, id), 0, `${lang} ${v}: a tap while just looking marked the place`);
+      assert.equal(await page.evaluate(() => window.__been.mine().marks.size), 0);
+      assert.equal(await page.evaluate(() => window.__been.S.sel), id);
+      const bar = await page.textContent('#pick');
+      assert.ok(bar.includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)) && /★/.test(bar), bar);
+      assert.ok(await page.evaluate(() => document.querySelector('#mktoast').hidden));
+      assert.equal(await page.locator('#pick .pk').count(), 0, 'no buttons pop up for the place');
+      await still('a tap while just looking');
+      await tapOn(page, touch, id);
+      assert.deepEqual([await bits(page, id), await page.evaluate(() => window.__been.S.sel)], [0, null], 'a second tap puts the place away again');
+      // the first person: a tap marks, a note says so, the next tap takes it off
+      await brush(page, 1); assert.equal(await chosen(page), '0 *1! 2 3', 'the choice stays highlighted');
+      await still('choosing a person');
+      await tapOn(page, touch, id);
+      assert.equal(await bits(page, id), 1, `${lang} ${v}: a tap with the first person chosen`);
+      // what the tap did: a note over the map on a computer; on a phone the bar right above the map says it (and lights up once)
+      const said = touch ? '#pick' : '#mktoast';
+      if (!touch) assert.ok(await page.evaluate(() => { const n = document.querySelector('#mktoast'); return !n.hidden && getComputedStyle(n).position === 'absolute'; }));
+      assert.ok((await page.textContent(said)).includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)));
+      assert.ok((await page.textContent(said)).includes(await page.evaluate(id => window.__been.mine && document.querySelector('#pick .pst').textContent, id)));
+      await still('marking');
+      await tapOn(page, touch, id);
+      assert.equal(await bits(page, id), 0, 'the same choice again takes it off');
+      // the second person, then both; a person's tap takes only that person off
+      await brush(page, 2); await tapOn(page, touch, id); assert.equal(await bits(page, id), 2);
+      await brush(page, 1); await tapOn(page, touch, id); assert.equal(await bits(page, id), 3, 'the first person joins the second: both');
+      await tapOn(page, touch, id); assert.equal(await bits(page, id), 2, 'and leaves again, the second stays');
+      await brush(page, 3); await tapOn(page, touch, id); assert.equal(await bits(page, id), 3);
+      await tapOn(page, touch, id); assert.equal(await bits(page, id), 0, 'both, again: cleared');
+      await still('marking and unmarking');
+      // back to just looking: taps mark nothing again
+      await brush(page, 0); await tapOn(page, touch, id); await tapOn(page, touch, id); // (the place was still shown: the first tap puts it away)
+      assert.deepEqual([await bits(page, id), await page.evaluate(() => window.__been.S.sel)], [0, id]);
       await page.$eval('#list .mrow .pk button[data-b="3"]', b => b.click()); await page.waitForTimeout(150); // (a direct click: page.click would scroll it into view itself)
-      assert.deepEqual(await layout(page), before, `${lang} ${v}: a button in the list moved something`);
+      await still('a button in the list');
       await page.$eval('#pick .x', b => b.click()); await page.waitForTimeout(150);
-      assert.deepEqual(await layout(page), before, `${lang} ${v}: closing the bar moved something`);
+      await still('closing the bar');
       assert.deepEqual(errors, []); await ctx.close();
     }
   });
 }
 
+test('phone (360 and 390, zh and en): the place just tapped shows whole, right above the map, without scrolling and not under the buttons at the bottom', { skip }, async () => {
+  for (const w of [360, 390]) for (const lang of ['zh', 'en']) for (const [v, id] of [['us', 'US-TX'], ['world', 'BRA'], ['cn', 'CN-HI']]) {
+    const { page, ctx, errors } = await open(Object.assign({}, PHONE, { viewport: { width: w, height: w === 360 ? 740 : 844 } }), `?still=1&theme=light&lang=${lang}&v=${v}#make`);
+    const before = await layout(page);
+    for (const scroll of [0, 700]) {
+      await page.evaluate(y => scrollTo(0, y), scroll); await page.waitForTimeout(150);
+      const was = await page.evaluate(() => scrollY);
+      await tapOn(page, true, id);
+      const r = await page.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect(), p = box('#pick'), lines = [...document.querySelectorAll('#pick .pline, #pick .pcap')].map(e => [e.scrollWidth <= e.clientWidth + 1, e.getBoundingClientRect().bottom <= p.bottom + 0.5]);
+        return { p: [p.top, p.bottom], brush: box('#brush').bottom, stage: box('#stage').top, acts: box('#acts').top, y: scrollY, text: document.querySelector('#pick').textContent, lines };
+      });
+      assert.equal(r.y, was, 'the page did not scroll');
+      assert.ok(Math.abs(r.p[0] - r.brush) < 1.5 && Math.abs(r.p[1] - r.stage) < 1.5 && r.p[1] < r.acts, `${w} ${lang} ${v} ${scroll}: ${JSON.stringify(r)}`);
+      assert.ok(r.text.includes(await page.evaluate(id => window.__been.P.get(id)[window.__been.S.lang], id)) && r.text.includes('★'), r.text);
+      assert.deepEqual(r.lines.flat().every(Boolean), true, `${w} ${lang} ${v}: the name and the capital line are whole: ${JSON.stringify(r.lines)}`);
+      await tapOn(page, true, id); // (put it away again)
+    }
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(150);
+    assert.deepEqual(await layout(page), before, `${w} ${lang} ${v}: something moved`);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
+test('phone: the choice stays in sight above the map while the page scrolls', { skip }, async () => {
+  const { page, ctx, errors } = await open(PHONE, '?still=1&theme=light&lang=en#make');
+  await brush(page, 2);
+  await page.evaluate(() => scrollTo(0, 900)); await page.waitForTimeout(200);
+  const r = await page.evaluate(() => { const b = document.querySelector('#brush').getBoundingClientRect(), s = document.querySelector('#stage').getBoundingClientRect(), t = document.querySelector('#top').getBoundingClientRect(); return { b: [b.top, b.bottom], s: s.top, t: t.bottom, y: scrollY }; });
+  assert.ok(r.y > 0, 'the page scrolled');
+  assert.ok(Math.abs(r.b[0] - r.t) < 2 && r.s > r.b[1] && r.s - r.b[1] < 46, JSON.stringify(r)); // (between them only the 44px bar that names the place)
+  await tapOn(page, true, 'USA'); assert.equal(await bits(page, 'USA'), 2);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 test('numbers, a state marks its country, search, the draft survives a reload', { skip }, async () => {
   const { page, ctx, errors, go } = await open(DESKTOP, '?still=1&lang=zh&v=us#make');
-  await tapOn(page, false, 'US-TX'); await tapOn(page, false, 'US-TX');
-  assert.deepEqual([await bits(page, 'US-TX'), await bits(page, 'USA')], [2, 3], 'marking Texas (me, then the other) marks the United States for both');
+  await brush(page, 1); await tapOn(page, false, 'US-TX'); await brush(page, 2); await tapOn(page, false, 'US-TX');
+  await brush(page, 1); await tapOn(page, false, 'US-TX');
+  assert.deepEqual([await bits(page, 'US-TX'), await bits(page, 'USA')], [2, 3], 'marking Texas (me, the other, then me off again) marks the United States for both, and never takes it off');
   await page.click('#t-world'); await page.waitForTimeout(300);
   for (const [id, b] of [['JPN', 3], ['FRA', 1], ['ITA', 2], ['MEX', 3]]) await page.click(`#list .mrow[data-id="${id}"] .pk button[data-b="${b}"]`);
   const n = await page.evaluate(() => ({ n: document.querySelector('#num').textContent, lg: [...document.querySelectorAll('#legend .lg b')].map(b => b.textContent).join(' '), sub: document.querySelector('#sub').textContent }));
@@ -92,6 +166,7 @@ test('numbers, a state marks its country, search, the draft survives a reload', 
   assert.deepEqual(await page.$$eval('#list .mrow', r => r.map(e => e.dataset.id)), ['MCO'], '…in Chinese too');
   await go('?still=1&lang=zh#make');
   assert.deepEqual([await bits(page, 'JPN'), await bits(page, 'US-TX')], [3, 2], 'the draft is still there after a reload');
+  assert.equal(await chosen(page), '*0! 1 2 3', 'and the page opens just looking again');
   assert.deepEqual(errors, []); await ctx.close();
 });
 
@@ -145,7 +220,10 @@ test('one person: two kinds, one colour, and no word for a second person anywher
   for (const lang of ['zh', 'en']) {
     const { page, ctx, errors } = await open(DESKTOP, `?still=1&lang=${lang}#make`);
     await page.click('#mk .segs button:not([data-duo="1"])'); await page.waitForTimeout(200);
+    assert.equal(await chosen(page), '*0! 1', 'just looking, or been there');
     const before = await layout(page), seen = [];
+    await tapOn(page, false, 'MEX'); assert.equal(await bits(page, 'MEX'), 0, 'just looking marks nothing');
+    await brush(page, 1);
     for (let i = 0; i < 3; i++) { await tapOn(page, false, 'MEX'); seen.push(await bits(page, 'MEX')); }
     assert.deepEqual(seen, [1, 0, 1]); assert.deepEqual(await layout(page), before);
     assert.equal(await page.locator('#legend .lg').count(), 2); assert.equal(await page.locator('#list .mrow:first-child .pk button').count(), 2);
@@ -185,7 +263,7 @@ test('the words: English is all English, Chinese has no English sentences, nothi
   const { page, ctx, errors, go } = await open(DESKTOP, '?still=1&lang=en#make');
   for (const hash of ['#make', '#m=1.AAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAIDAAAAAAAAM.gAAAAAAQ&a=Alex&b=Sam']) for (const v of ['world', 'us', 'cn']) {
     await go(`?still=1&lang=en&v=${v}${hash}`);
-    if (hash === '#make') await tapOn(page, false, { world: 'MEX', us: 'US-TX', cn: 'CN-SC' }[v]);
+    if (hash === '#make') { await brush(page, 3); await tapOn(page, false, { world: 'MEX', us: 'US-TX', cn: 'CN-SC' }[v]); }
     const en = await words(page);
     assert.deepEqual(en.split('\n').filter(l => han.test(l)), [], `English ${hash.slice(0, 5)} ${v}`);
     assert.ok(!/scratch|foil/i.test(en));

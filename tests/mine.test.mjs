@@ -149,7 +149,11 @@ test('make mode words: no partner or couple wording, English and Chinese, with a
   const m = T.en.mine, z = T.zh.mine;
   assert.deepEqual([m.legend.me('Me', true), m.legend.wife('My +1', true), m.status.both(true), m.status.me('Me', true), m.status.wife('My +1', true)], ['Only me', 'Only my +1', 'Both of us have been', 'Only I have been', 'Only my +1 has been']);
   assert.deepEqual([z.legend.both(), z.legend.me('我', true), z.legend.wife('Ta', true), z.status.both(true), z.status.me('我', true), z.status.wife('Ta', true)], ['都去过', '只有我', '只有 Ta', '我们都去过', '只有我去过', '只有 Ta 去过']);
-  assert.equal(z.start('我', 'Ta', true, true), '点地图上去过的地方：点一下是我，两下是 Ta，三下是我们俩。');
-  assert.equal(m.start('Me', 'My +1', true, true), 'Tap the places you have been: once for me, twice for my +1, three times for both of us.');
+  assert.equal(z.start('我', 'Ta', true, true), '先选谁去过，再点地图上的地方。「随便看看」只看不标。');
+  assert.equal(m.start('Me', 'My +1', true, true), 'Choose who has been, then tap places on the map. “Just looking” marks nothing.');
+  // the hint over the list while marking: the default names read as words, typed names as they are
+  assert.deepEqual([1, 2, 3].map(b => m.pickHint(b, 'Me', 'My +1', true, true, true)), ['Tap a place to mark it for me; tap again to undo', 'Tap a place to mark it for my +1; tap again to undo', 'Tap a place to mark it for both; tap again to undo']);
+  assert.deepEqual([1, 2].map(b => z.pickHint(b, '我', 'Ta', true, true, true)), ['点一个地方标给我，再点一下取消', '点一个地方标给 Ta，再点一下取消']);
+  assert.equal(m.pickHint(2, 'Ann', 'Bo', true, false, false), 'Tap a place to mark it for Bo; tap again to undo');
   assert.equal(m.legend.me('Ann', false), 'Only Ann'); assert.equal(z.legend.wife('小红', false), '只有小红');
 });
