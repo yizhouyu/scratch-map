@@ -28,7 +28,7 @@ test('sendLink: POST to make a link, PUT with the token to change it; the form c
     await sendLink('/m', { id: 'Ab3dE6fG', token: 'tok' }, { st, view: 'us', lang: 'zh', png: null });
   } finally { globalThis.fetch = real; }
   const [a, b] = calls;
-  assert.deepEqual([a.url, a.init.method, a.init.headers], ['/m', 'POST', {}]);
+  assert.deepEqual([a.url, a.init.method, a.init.headers], ['/m/', 'POST', {}]);
   assert.equal(a.init.body.get('state'), encode(st));
   assert.deepEqual([a.init.body.get('view'), a.init.body.get('lang'), a.init.body.get('image').size], ['world', 'en', 3]);
   assert.deepEqual([b.url, b.init.method, b.init.headers.Authorization, b.init.body.get('image')], ['/m/Ab3dE6fG', 'PUT', 'Bearer tok', null]);
@@ -96,7 +96,7 @@ async function open(opts, path, { storage = { 'been.mine': DRAFT }, on = true, a
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   await ctx.addInitScript(st => { if (!sessionStorage.getItem('__seeded')) { sessionStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(st)) localStorage.setItem(k, v); } }, storage);
   if (on) await page.route('**/site.js', r => r.fulfill({ contentType: 'text/javascript', body: SITE_ON }));
-  await page.route(/\/m(\/[0-9A-Za-z]{8})?$/, async route => {
+  await page.route(/\/m\/([0-9A-Za-z]{8})?$/, async route => {
     const r = route.request();
     if (r.method() === 'GET') return route.fallback(); // (a short link's page: the test server's)
     const body = r.postDataBuffer() || Buffer.alloc(0), text = body.toString('latin1');
@@ -139,7 +139,7 @@ test('on: nothing is sent before the press; the press sends the map and its pict
   await page.waitForFunction(() => !document.querySelector('#short').hidden);
   assert.equal(requests.length, 1);
   const [r] = requests;
-  assert.deepEqual([r.method, r.path, r.auth, r.view, r.lang], ['POST', '/m', null, 'world', 'en']);
+  assert.deepEqual([r.method, r.path, r.auth, r.view, r.lang], ['POST', '/m/', null, 'world', 'en']);
   assert.equal(r.state, await page.evaluate(() => window.__been.M.encode(window.__been.mine())));
   assert.deepEqual(r.image, { width: 1200, height: 630 }, 'the preview picture, 1200 x 630');
   assert.ok(r.bytes < 450 * 1024, `the upload fits the server's limit (${r.bytes} bytes)`);

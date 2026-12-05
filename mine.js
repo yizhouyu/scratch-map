@@ -248,7 +248,8 @@ export function download(pic, name) {
 // A short link (<site>/m/<id>) is the one thing that sends a map to a server, and only when the visitor presses "Get short link".
 // The server (in the author's site: workers/trip-links of his homepage repository) answers with the address and a secret token.
 // The token stays in this browser: with it, later changes update the same link, and "Delete" removes it. One link per draft.
-//   POST   <endpoint>        form: state (the same text as the long link), view, lang, image (the 1200 x 630 PNG)
+//   POST   <endpoint>/       form: state (the same text as the long link), view, lang, image (the 1200 x 630 PNG)
+//                            (with the slash: a server route like <site>/m/* does not match <site>/m itself)
 //   PUT    <endpoint>/<id>   the same form, with  Authorization: Bearer <token>
 //   DELETE <endpoint>/<id>   with  Authorization: Bearer <token>
 const LINK = 'been.link';
@@ -272,7 +273,7 @@ export async function sendLink(endpoint, link, { st, view, lang, png }) {
   const f = new FormData();
   f.set('state', encode(st)); f.set('view', view); f.set('lang', lang);
   if (png) f.set('image', png, 'map.png');
-  const res = await fetch(link ? endpoint + '/' + link.id : endpoint, { method: link ? 'PUT' : 'POST', body: f, headers: link ? { Authorization: 'Bearer ' + link.token } : {} });
+  const res = await fetch(link ? endpoint + '/' + link.id : endpoint + '/', { method: link ? 'PUT' : 'POST', body: f, headers: link ? { Authorization: 'Bearer ' + link.token } : {} });
   let data = null; try { data = await res.json(); } catch (e) { }
   return { ok: res.ok, status: res.status, data };
 }
