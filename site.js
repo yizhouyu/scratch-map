@@ -11,6 +11,10 @@
 //                { handle: 'you', url: 'https://x.com/you' }
 //   shareX     true = a "Post on X" button next to "Copy link": it opens X's own compose box with the current result and link.
 //              Nothing is read from the visitor, nothing is sent anywhere until they press it.
+//   shortLinks null = no short links: a shared map lives only in its long link (nothing is uploaded). With a server of your own
+//              that speaks the API at the end of mine.js (the author's: workers/trip-links in his homepage repository):
+//                { endpoint: '/m' }                                      // the maker gets "Get short link" next to "Copy link"
+//              A short link stores the map on that server; the button says so, and nothing is sent until it is pressed.
 //   moreMaps   [] = nothing. Links to other maps of yours, at the end of About and in the line under the list:
 //                [{ en: 'Visa map', zh: '签证地图', href: '/demo/visa/' }, …]
 //
@@ -20,5 +24,6 @@ export const SITE = {
   analytics: null,
   credit: null,
   shareX: true,
+  shortLinks: null,
   moreMaps: [],
 };
