@@ -15,6 +15,10 @@
 //              that speaks the API at the end of mine.js (the author's: workers/trip-links in his homepage repository):
 //                { endpoint: '/m' }                                      // the maker gets "Get short link" next to "Copy link"
 //              A short link stores the map on that server; the button says so, and nothing is sent until it is pressed.
+//   feedback   null = no feedback button. A "Feedback" button (top bar from 900 px wide, and the last line of About) that loads
+//              your own module and calls its openFeedback({ page, lang, view, where, track }) — see yizhouyu.dev/assets/feedback.js:
+//                { module: '/assets/feedback.js' }
+//              The module gets the map, the open place's code, the mode and the language; never names, marks or the # part.
 //   moreMaps   [] = nothing. Links to other maps of yours, at the end of About and in the line under the list:
 //                [{ en: 'Visa map', zh: '签证地图', href: '/demo/visa/' }, …]
 //
@@ -26,4 +30,5 @@ export const SITE = {
   shareX: true,
   shortLinks: null,
   moreMaps: [],
+  feedback: null,
 };
