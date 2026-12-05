@@ -450,6 +450,7 @@ function texts() {
     $('#kicker').textContent = MODE === 'make' ? m.kickerMake : m.kickerView; $('#h').textContent = m.title(n.A, n.B, n.duo, n.def);
     document.title = m.title(n.A, n.B, n.duo, n.def); $('#share').textContent = m.copy; $('#src').hidden = true;
     mineTexts();
+    if (MODE === 'make') brushBar();
   }
 }
 function update() { curCache.clear(); texts(); filters(); head(); list(); card(); legend(); pickNote(picked); fitStage(); map.setStyle(mapStyle()); map.refit(true); url(); }
@@ -582,13 +583,20 @@ function status(id) { // who has been to one place, in words
 }
 const LIST = { world: 'w', us: 'u', cn: 'c' };
 const editable = id => !!id && M.LISTS[M.VERSION][LIST[S.view]].includes(id);
-const next = id => { const b = MINE.marks.get(id) || 0; return MINE.duo ? (b + 1) % 4 : b & 1 ? b & 2 : b | 1; };
+// What a tap on the map does while making, chosen in the bar above the map: 0 only shows the place (the default, so that
+// looking around marks nothing), 1 the first person, 2 the second, 3 both. A person's tap adds that person to the place, or
+// takes them off it when they are already there (the other person stays); "both" sets both, or clears a place both have been to.
+// (One person: only the first bit is shown; the second is kept, for when the map goes back to two.)
+let brush = 0;
+const brushes = () => MINE.duo ? [0, 1, 2, 3] : [0, 1]; // in the order of the two names and of the buttons in the list
+const paint = (id, br) => { const b = MINE.marks.get(id) || 0; return br === 3 ? (b === 3 ? 0 : 3) : b ^ br; };
 function mark(id, b) { // set one place; a state or a province marks its country on the world map too (never takes it off)
   if (b) MINE.marks.set(id, b); else MINE.marks.delete(id);
   const par = parent(id);
   if (par && b) MINE.marks.set(par, (MINE.marks.get(par) || 0) | b);
   M.saveDraft(MINE); M.dropPrev(); remixNote = false;
   head(); legend(); map.setStyle(mapStyle()); mkSync(id);
+  if (picked && picked.pid === id) pickNote(picked);
 }
 // four buttons for one place (two for one person): not been, the first person, the second, both
 function kinds(id, label) {
@@ -630,12 +638,19 @@ function minePick(f) { // the bar above the list: a hint, or the place just tapp
       const r = el('button', 'go', t.mine.restore); r.type = 'button'; r.onclick = () => { MINE = M.restorePrev(); remixNote = false; mkKey = ''; update(); }; p.append(r);
       return;
     }
-    p.append(el('span', 'hint', MODE === 'make' ? t.mine.pickHint(names().A, names().B, MINE.duo) : t.mine.viewHint)); return;
+    p.append(el('span', 'hint', MODE === 'make' ? t.mine.pickHint(brush, names().A, names().B, MINE.duo, names().defA, names().defB) : t.mine.viewHint)); return;
   }
-  if (S.view === 'world' && f.pid && flag(f.pid)) p.append(flag(f.pid));
-  p.append(el('b', '', fname(f)));
-  if (MODE === 'make' && editable(f.pid)) p.append(kinds(f.pid, fname(f)));
-  else p.append(el('span', '', f.pid ? status(f.pid) : t.notYet));
+  if (MODE === 'make') { // the place, who has been, and its capital under it, in the one bar whose height never changes (as on the owner's map); no buttons
+    const msg = el('span', 'pmsg'), l1 = el('span', 'pline'), st = f.pid ? status(f.pid) : t.notYet;
+    if (S.view === 'world' && f.pid && flag(f.pid)) l1.append(flag(f.pid));
+    l1.append(el('b', '', fname(f)), ' ', el('span', 'pst', st)); msg.append(l1);
+    if (f.cap) msg.append(el('span', 'pcap', capLine(f, true)));
+    msg.title = fname(f) + ' · ' + st + (f.cap ? '\n' + capLine(f, true) : '');
+    p.append(msg);
+  } else {
+    if (S.view === 'world' && f.pid && flag(f.pid)) p.append(flag(f.pid));
+    p.append(el('b', '', fname(f)), el('span', '', f.pid ? status(f.pid) : t.notYet));
+  }
   const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', t.close); x.onclick = () => select(null);
   p.append(x);
 }
@@ -711,7 +726,7 @@ function setupMine() {
   const mk = $('#mk'), seg = el('span', 'segs'); seg.setAttribute('role', 'radiogroup');
   for (const d of [false, true]) {
     const x = el('button'); x.type = 'button'; x.dataset.duo = d ? '1' : ''; x.setAttribute('role', 'radio');
-    x.onclick = () => { if (MINE.duo === d) return; MINE.duo = d; M.saveDraft(MINE); mkKey = ''; update(); };
+    x.onclick = () => { if (MINE.duo === d) return; MINE.duo = d; if (!brushes().includes(brush)) brush = 0; M.saveDraft(MINE); mkKey = ''; update(); };
     seg.append(x);
   }
   const nms = el('div', 'nms'); mk.append(seg, nms);
@@ -741,6 +756,40 @@ function setupMine() {
   }
   side.append(foot, acts);
 }
+// The bar above the map while making: what a tap does. Built before the map loads, so that nothing moves when it does.
+function brushBar() {
+  const bar = $('#brush'), m = t.mine.brush, n = names(), opts = brushes();
+  bar.hidden = false; bar.setAttribute('aria-label', m.label);
+  if (bar.children.length !== opts.length) {
+    bar.textContent = '';
+    for (const b of opts) {
+      const x = el('button'); x.type = 'button'; x.setAttribute('role', 'radio'); x.dataset.b = b;
+      if (b) x.append(el('i', 'sw w-' + KIND_CAT[b]));
+      x.append(el('span'));
+      x.onclick = () => setBrush(b);
+      bar.append(x);
+    }
+  }
+  for (const x of bar.children) {
+    const b = +x.dataset.b, w = !b ? m.look : !n.duo ? m.solo : b === 3 ? m.both : b === 1 ? n.A : n.B;
+    x.lastChild.textContent = w; x.title = w;
+    x.classList.toggle('on', b === brush); x.setAttribute('aria-checked', b === brush ? 'true' : 'false');
+  }
+  document.body.classList.toggle('brushing', !!brush);
+}
+const KIND_CAT = [null, 'me', 'wife', 'both'];
+function setBrush(b) {
+  if (b === brush) return;
+  brush = b; brushBar(); if (!picked) pickNote(null);
+}
+// a small note over the map after a tap that marked something: the place and who has been to it now; it fades by itself
+let toastT = 0;
+function toast(id) {
+  const n = $('#mktoast'), c = cat(id);
+  n.textContent = ''; n.append(el('i', 'sw ' + (c ? 'w-' + c : 'foil')), el('span', '', name(id) + ' · ' + status(id)));
+  n.hidden = false; n.classList.remove('out');
+  clearTimeout(toastT); toastT = setTimeout(() => n.classList.add('out'), 1800);
+}
 function mineTexts() { // the words of the parts above, in the language of the page
   const m = t.mine, set = (s, v) => { const e = $(s); if (e) e.textContent = v; };
   set('#ctamake', m.make); set('#ctaremix', m.remix);
@@ -758,6 +807,7 @@ function mineTexts() { // the words of the parts above, in the language of the p
 /* ---------- start ---------- */
 async function start() {
   if (qs.get('cover') === '1') document.body.classList.add('cover'); // the picture for link previews
+  if (MINE) document.body.classList.add('mine', MODE === 'make' ? 'mk' : 'mv'); // (before the map loads: the bar above it is in place from the start)
   texts();
   $('#load').textContent = t.loading;
   let data;
@@ -775,7 +825,12 @@ async function start() {
     onPick: f => { // a tap on the selected place, or on the sea, takes the selection off
       lastPick = performance.now(); tip.hidden = true;
       if (f && f.part) f = scenes[S.view].byPid.get(f.pid);
-      if (MODE === 'make') { if (!f) select(null); else { if (editable(f.pid)) mark(f.pid, next(f.pid)); select(f.pid, false, f); } return; } // making: every tap moves the place on to its next kind
+      if (MODE === 'make') { // making: "just looking" shows the place and marks nothing; with someone chosen above, a tap marks (or unmarks) it for them
+        if (!f) select(null);
+        else if (brush && editable(f.pid)) { mark(f.pid, paint(f.pid, brush)); select(f.pid, false, f); toast(f.pid); }
+        else if (f === picked) select(null); else select(f.pid, false, f);
+        return;
+      }
       if (!f || f === picked) select(null); else { select(f.pid, false, f); if (f.pid) track('open_place', { code: f.pid, view: S.view, via: 'map' }, [f.pid]); }
     },
     onHover: (f, p) => {
