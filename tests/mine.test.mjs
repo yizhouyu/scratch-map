@@ -143,20 +143,47 @@ test('make mode words: no partner or couple wording, English and Chinese, with a
   assert.ok(seen.length > 60);
   for (const [path, s] of seen) assert.ok(!COUPLE.test(s), path + ': ' + s);
   for (const f of ['make/index.html']) { const h = readFileSync(new URL('../' + f, import.meta.url), 'utf8'); assert.ok(!COUPLE.test(h), f); }
-  const cover = readFileSync(new URL('../app.js', import.meta.url), 'utf8').match(/'[^'\n]*[\u4e00-\u9fff][^'\n]* · [^'\n]*'/g) || [];
-  assert.ok(cover.length >= 2, 'the make link-preview picture has its own words');
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), cover = app.match(/'[^'\n]* · [^'\n]*'/g) || [];
+  assert.ok(cover.includes("'我 · Me'") && cover.includes("'Ta · My +1'"), 'the make link-preview picture: the same words as the key, both languages');
   for (const c of cover) assert.ok(!COUPLE.test(c) && !/只有A|Only A\b/.test(c), c);
   assert.deepEqual([T.zh.mine.me, T.zh.mine.other, T.en.mine.me, T.en.mine.other], ['我', 'Ta', 'Me', 'My +1'], 'default names');
   const m = T.en.mine, z = T.zh.mine;
-  assert.deepEqual([m.legend.me('Me', true), m.legend.wife('My +1', true), m.status.both(true), m.status.me('Me', true), m.status.wife('My +1', true)], ['Only me', 'Only my +1', 'Both of us have been', 'Only I have been', 'Only my +1 has been']);
-  assert.deepEqual([z.legend.both(), z.legend.me('我', true), z.legend.wife('Ta', true), z.status.both(true), z.status.me('我', true), z.status.wife('Ta', true)], ['都去过', '只有我', '只有 Ta', '我们都去过', '只有我去过', '只有 Ta 去过']);
+  // ONE set of words for who has been (the card, the list, the key, the note after a choice, the picture): the names, Both, Been, Not yet
+  assert.deepEqual([m.word, z.word], [{ both: 'Both', solo: 'Been', none: 'Not yet' }, { both: '都去过', solo: '去过', none: '还没去过' }]);
+  assert.deepEqual([m.who, z.who], ['Who has been?', '谁去过？']);
   assert.equal(z.start(true), '点地图上的地方，标上谁去过。'); assert.equal(m.start(true), "Tap a place on the map to mark who's been."); assert.equal(m.start(false), 'Tap a place on the map to mark it.');
-  // the card over the map: the default names read as words, typed names as they are; a line breaks only between the parts
-  assert.deepEqual([m.has('Me', true), m.has('My +1'), m.bothHave, m.has('Ann')], [["I've been"], ['My +1', 'has been'], ['Both', 'have been'], ['Ann', 'has been']]);
-  assert.deepEqual([z.has('我'), z.has('Ta'), z.bothHave, z.has('小明'), z.has('Kate')], [['我去过'], ['Ta', '去过'], ['都去过'], ['小明去过'], ['Kate', '去过']]);
-  for (const x of [m, z]) for (const w of [x.ask, x.solo1, x.duo2, x.clearOne, x.cant, x.privacy, x.template, ...x.has('Ann'), ...x.bothHave]) assert.ok(!COUPLE.test(w) && !/scratch|刮/i.test(w), w);
+  for (const x of [m, z]) for (const w of [x.ask, x.solo1, x.duo2, x.who, x.cant, x.privacy, x.template, x.empty, x.untitled, x.kickerView, x.viewOther, x.viewA, x.viewB, ...Object.values(x.word)]) assert.ok(!COUPLE.test(w) && !/scratch|刮/i.test(w), w);
   assert.deepEqual([m.ask, m.solo1, m.duo2, z.ask, z.solo1, z.duo2], ['Is it just you, or two of you?', 'Just me', 'Two of us', '就你一个，还是两个人？', '就我一个', '我们两个']);
-  assert.equal(m.legend.me('Ann', false), 'Only Ann'); assert.equal(z.legend.wife('小红', false), '只有小红');
+});
+
+test('the title of a visitor\'s map: the maker\'s own words while making; a shared map never says "me" or "my", and with no names it is not the author\'s title', async () => {
+  const { T } = await import('../i18n.js');
+  const m = T.en.mine, z = T.zh.mine, nb = s => s.replace(/\u00A0/g, ' ');
+  const o = (A, B, a, b, duo, view) => ({ A, B, a, b, duo, view });
+  // making
+  assert.equal(m.title(o('Me', 'My +1', false, false, true, false)), "Where we've been");
+  assert.equal(m.title(o('Me', 'My +1', false, false, false, false)), "Where I've been");
+  assert.equal(nb(m.title(o('Ann', 'My +1', true, false, true, false))), 'Where Ann & my +1 have been');
+  assert.equal(m.title(o('Me', 'Kate', false, true, true, false)), 'Where Kate & I have been');
+  assert.equal(z.title(o('我', 'Ta', false, false, true, false)), '我们去过的地方');
+  assert.equal(z.title(o('我', 'Kate', false, true, true, false)), '我和Kate去过的地方');
+  // a shared map, read by somebody else
+  assert.equal(nb(m.title(o('Ann', 'Their +1', true, false, true, true))), 'Where Ann & their +1 have been');
+  assert.equal(nb(m.title(o('Their +1', 'Kate', false, true, true, true))), 'Where Kate & their +1 have been');
+  assert.equal(m.title(o('Person A', 'Person B', false, false, true, true)), 'Where two people have been');
+  assert.equal(m.title(o('Person A', 'Person B', false, false, false, true)), "Where they've been");
+  assert.equal(z.title(o('Ann', 'Ta', true, false, true, true)), 'Ann和Ta去过的地方');
+  assert.equal(z.title(o('甲', '乙', false, false, true, true)), '两个人去过的地方');
+  assert.equal(z.title(o('甲', '乙', false, false, false, true)), 'Ta去过的地方');
+  for (const view of [true]) for (const duo of [true, false]) for (const [a, b] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const s = nb(m.title(o(a ? 'Ann' : 'X', b ? 'Kate' : 'Y', a, b, duo, view)));
+    assert.ok(!/\b(me|my|I|I've|we|we've)\b/i.test(s), s);
+    assert.notEqual(s, T.en.title); assert.notEqual(z.title(o(a ? 'Ann' : 'X', b ? 'Kate' : 'Y', a, b, duo, view)), T.zh.title);
+    assert.ok(!/我/.test(z.title(o(a ? 'Ann' : 'Ta', b ? 'Kate' : 'Ta', a, b, duo, view))));
+  }
+  assert.ok(/their\u00A0\+1/.test(m.title(o('Ann', 'Their +1', true, false, true, true))), '"+1" never starts a line of its own');
+  assert.deepEqual([m.untitled, z.untitled, m.kickerView, z.kickerView], ['Make your own map', '做一张自己的地图', 'A shared map', '别人分享的地图']);
+  assert.deepEqual([T.en.makeGoOn(2), T.zh.makeGoOn(2), T.en.makeGoOn(0), T.en.makeGoOnShort(12), T.zh.makeGoOnShort(12)], ['Continue your map · 2', '接着做你的图 · 2', 'Continue your map', 'Your map · 12', '你的图 · 12']);
 });
 
 test('Post on X: one short line and the address of the maker, never the map in the address; English is English, Chinese is Chinese', () => {
@@ -164,27 +191,39 @@ test('Post on X: one short line and the address of the maker, never the map in t
   assert.equal(url, 'https://yizhouyu.dev/trip/make/');
   assert.equal(makeUrl({ origin: 'https://you.example', pathname: '/map/' }), 'https://you.example/map/make/');
   const want = {
-    en: ['I made a map of the places the two of us have been. Make yours:', "I made a map of the places I've been. Make yours:"],
-    zh: ['我做了一张地图，标出我们俩去过的地方。你也做一张：', '我做了一张地图，标出我去过的地方。你也做一张：'],
+    en: ['I made a map of the places the two of us have been.\n\nMake yours:', "I made a map of the places I've been.\n\nMake yours:"],
+    zh: ['我做了一张地图，标出我们俩去过的地方。\n\n你也做一张：', '我做了一张地图，标出我去过的地方。\n\n你也做一张：'],
   };
   for (const lang of ['en', 'zh']) for (const duo of [true, false]) {
     const line = T[lang].mine.xLine(duo), p = xPost(line, url);
     assert.equal(line, want[lang][duo ? 0 : 1]);
+    assert.equal(line.split('\n\n').length, 2, 'one full blank line between the sentence and "Make yours"'); assert.ok(!/\n{3}/.test(line));
     if (lang === 'en') assert.ok(!/[㐀-鿿　-〿＀-￯]/.test(line)); else assert.ok(!/[A-Za-z]/.test(line));
     assert.ok(!/partner|couple|wife|husband|另一半|太太|老公|情侣/i.test(line));
     const x = new URL(p.intent);
     assert.equal(x.origin + x.pathname, 'https://x.com/intent/post');
-    assert.equal(x.searchParams.get('text'), line); assert.equal(x.searchParams.get('url'), url); assert.equal(x.searchParams.get('via'), null);
-    assert.equal(p.share, line + ' ' + url);
+    assert.equal(x.searchParams.get('text'), line + ' ' + url, 'the address is in the text, after "Make yours:"');
+    assert.equal(x.searchParams.get('url'), null); assert.equal(x.searchParams.get('via'), null);
+    assert.equal(p.share, line + ' ' + url); assert.equal(p.text, p.share);
+    assert.ok(!/ by @/.test(p.share), 'no handle: no credit');
     for (const s of [p.intent, p.share]) assert.ok(!/#|m=1|%23/.test(s), s);
     assert.ok(Array.from(p.share).length <= 100, 'a line anybody reads: ' + p.share);
-    for (const k of ['xCopied', 'xSaved', 'xOpen', 'xShare', 'xReady']) {
+    for (const k of ['xCopied', 'xSaved', 'xOpen', 'xShare', 'xReady', 'xTitle']) {
       const s = typeof T[lang].mine[k] === 'function' ? T[lang].mine[k]('⌘V') : T[lang].mine[k];
       assert.ok(s && (lang === 'en' ? !/[㐀-鿿]/.test(s) : /[㐀-鿿]/.test(s)), k);
     }
   }
-  // a site with its own X account (the author's): X adds "via @handle" after the address
-  const h = xPost(T.en.mine.xLine(true), url, '@someone');
-  assert.equal(new URL(h.intent).searchParams.get('via'), 'someone');
-  assert.equal(h.share, T.en.mine.xLine(true) + ' ' + url + ' via @someone');
+  assert.equal(T.en.mine.xCopied('⌘V'), 'Picture copied — in X, press ⌘V to paste it into your post');
+  assert.equal(T.zh.mine.xCopied('Ctrl+V'), '图片已复制，到 X 里按 Ctrl+V 粘贴进帖子');
+  assert.deepEqual([T.en.mine.xSaved, T.zh.mine.xSaved, T.en.mine.xOpen, T.zh.mine.xOpen], ['Picture downloaded — attach it in X', '图片已下载，到 X 里添加图片', 'Open X', '打开 X']);
+  // a site with its own X account (the author's): "by @handle" after the address, in the text itself (no via=), the same on a phone
+  for (const lang of ['en', 'zh']) {
+    const h = xPost(T[lang].mine.xLine(true), url, '@someone'), x = new URL(h.intent);
+    assert.equal(x.searchParams.get('via'), null);
+    assert.equal(x.searchParams.get('text'), T[lang].mine.xLine(true) + ' ' + url + ' by @someone');
+    assert.equal(h.share, T[lang].mine.xLine(true) + ' ' + url + ' by @someone');
+    assert.ok(!/via/.test(h.share + h.intent));
+  }
+  assert.equal(xPost(T.en.mine.xLine(true), url, 'someone').share, 'I made a map of the places the two of us have been.\n\nMake yours: https://yizhouyu.dev/trip/make/ by @someone');
+  assert.equal(xPost(T.zh.mine.xLine(true), url, 'someone').share, '我做了一张地图，标出我们俩去过的地方。\n\n你也做一张：https://yizhouyu.dev/trip/make/ by @someone'.replace('：https', '： https'));
 });

@@ -117,7 +117,7 @@ async function open(opts, path, { storage = { 'been.mine': DRAFT }, on = true, a
   return { page, ctx, errors, requests };
 }
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('been.link')));
-const markInList = async (page, id) => { await page.fill('#findq', id === 'FRA' ? 'France' : 'Mexico'); await page.waitForTimeout(150); await page.$eval('#list .mrow .pk button[data-b="3"]', b => b.click()); };
+const markInList = async (page, id) => { await page.fill('#findq', id === 'FRA' ? 'France' : 'Mexico'); await page.waitForTimeout(150); await page.$eval('#list .mrow .chip', b => b.click()); await page.waitForTimeout(80); await page.$eval('#pop button[data-k="3"]', b => b.click()); }; // (the place's button in the list opens the card: Both)
 
 test('off (the template): no short-link button, the old words, nothing is ever sent', { skip }, async () => {
   const { page, ctx, errors, requests } = await open(DESKTOP, '?still=1&lang=en#make', { on: false });
