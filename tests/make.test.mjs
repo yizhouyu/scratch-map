@@ -246,6 +246,25 @@ test('phone: scrolling the page or moving the map closes the card without markin
   assert.deepEqual(errors, []); await ctx.close();
 });
 
+test('desktop (1024 and 1440, en and zh, with and without names): every choice in the card is one line; the card stays over the map', { skip }, async () => {
+  for (const w of [1024, 1440]) for (const lang of ['en', 'zh']) for (const [a, b] of [['', ''], ['Ann', 'Ben'], ['Alexandrina', 'Bartholomew']]) {
+    const { page, ctx, errors } = await openWith({ viewport: { width: w, height: 800 } }, `?still=1&lang=${lang}#make`, { 'been.mine': JSON.stringify({ duo: true, a, b, marks: { FRA: 1 } }) });
+    for (const id of ['FRA', 'NZL', 'USA']) {
+      await tapOn(page, false, id);
+      const r = await page.evaluate(() => {
+        const g = e => e.getBoundingClientRect(), p = document.querySelector('#pop'), st = g(document.querySelector('#stage'));
+        return { lines: [...p.querySelectorAll('.po .pl')].map(l => [l.textContent, Math.round(g(l).height / parseFloat(getComputedStyle(l).lineHeight))]), p: g(p), st: [st.left, st.right] };
+      });
+      const tag = `${w} ${lang} ${a || 'default'} ${id}: ${JSON.stringify(r)}`;
+      assert.equal(r.lines.length, 3, tag);
+      assert.ok(r.lines.every(l => l[1] === 1), 'one line each: ' + tag);
+      assert.ok(r.p.left >= r.st[0] + 8 - 0.5 && r.p.right <= r.st[1] - 8 + 0.5, 'over the map, not the panel: ' + tag);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(80);
+    }
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+});
+
 test('desktop, keyboard: the card takes the focus, Tab stays in it, Enter chooses, Esc closes it and gives the focus back to the map', { skip }, async () => {
   const { page, ctx, errors } = await openWith(DESKTOP, '?still=1&lang=en#make', DRAFT);
   await tapOn(page, false, 'BRA');

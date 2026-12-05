@@ -267,9 +267,11 @@ body.mine #side{padding-bottom:0}
 #mkfoot a:hover{color:var(--ink);text-decoration-color:var(--accent)}
 body.mk #pick{display:none} /* making: the card over the map names the place */
 /* the card over the map while making: the place, its capital, who has been (fixed over the page: opening it moves nothing) */
-#pop{position:fixed;left:0;top:0;z-index:7;width:340px;max-width:calc(100vw - 16px);padding:12px 12px 12px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px var(--shadow)}
+/* a computer: as wide as the three choices need on one line each (with names too), 340px at least; the name and the capital line never widen it */
+#pop{position:fixed;left:0;top:0;z-index:7;width:max-content;min-width:340px;max-width:min(584px,calc(100vw - 16px));padding:12px 12px 12px 14px;background:var(--bg);color:var(--ink);border:1px solid var(--ink);border-radius:8px;box-shadow:0 8px 24px var(--shadow)}
 #pop[hidden]{display:none}
 #pop .ph{display:flex;align-items:center;gap:10px;min-height:28px}
+#pop .ph,#pop .pcap,#pop .pnote,#pop .pq{width:0;min-width:100%} /* (they take the width the choices give, and add none) */
 #pop .pn{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #pop .pn .flag{margin:0 8px 0 0;height:16px;vertical-align:-2px}
 #pop .pclr{flex:none;min-height:28px;padding:0 4px;font-size:13px;font-weight:600;color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
@@ -278,12 +280,12 @@ body.mk #pick{display:none} /* making: the card over the map names the place */
 #pop .pnote,#pop .pq{margin-top:8px;font-size:13.5px;color:var(--muted)}
 #pop .pq{color:var(--ink);font-weight:600}
 #pop .prow{display:flex;gap:6px;margin-top:10px}
-#pop .po{flex:1 1 0;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 8px;border:1px solid var(--ink);border-radius:4px;font-size:13px;font-weight:600;line-height:1.2;color:var(--ink);text-align:center}
+#pop .po{flex:1 0 auto;min-width:0;min-height:40px;display:flex;align-items:center;justify-content:center;gap:7px;padding:4px 8px;border:1px solid var(--ink);border-radius:4px;font-size:13px;font-weight:600;line-height:1.2;color:var(--ink);text-align:center}
 #pop .po:hover{background:var(--bg-2)}
 #pop .po.on{background:var(--ink);color:var(--bg)}
 #pop .po:focus-visible,#pop .pclr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #pop .po .sw{flex:none}
-#pop .pl{min-width:0;overflow-wrap:anywhere}
+#pop .pl{min-width:0;white-space:nowrap}
 #pop .nw{white-space:nowrap}
 #pop .parr{position:absolute;left:var(--ax,50%);width:12px;height:12px;margin-left:-6px;background:var(--bg);border:1px solid var(--ink);transform:rotate(45deg)}
 #pop[data-dir="up"] .parr{bottom:-7px;border-top:0;border-left:0}
@@ -380,7 +382,10 @@ body.mk #pick{display:none} /* making: the card over the map names the place */
   #mk{padding:12px 16px}
   #mkq .q,.qa button,.mkrow,.segs button,#mkclear,.nms,.nm input{height:44px}
   #mkq .q{line-height:44px}
-  #pop{padding:10px 10px 10px 12px}
+  /* a phone: a fixed width, three equal choices; a label breaks only between its parts ("My +1 / has been"), every choice the same height */
+  #pop{width:340px;min-width:0;max-width:calc(100vw - 16px);padding:10px 10px 10px 12px}
+  #pop .po{flex:1 1 0}
+  #pop .pl{white-space:normal;overflow-wrap:anywhere}
   #pop .pclr{min-height:44px;margin:-8px -4px -8px 0;padding:0 8px}
   #pop .po{min-height:52px}
   body.mine #sub{min-height:3.1em}
