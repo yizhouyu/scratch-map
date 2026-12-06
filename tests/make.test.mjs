@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const base = 'http://127.0.0.1:' + server.address().port + '/';
 let browser = null;
-if (chromium) { try { browser = await chromium.launch({ channel: 'chrome' }); } catch (e) { try { browser = await chromium.launch(); } catch (e2) { } } }
+if (chromium) { try { browser = await chromium.launch({ channel: 'chrome', downloadsPath: `/tmp/scratch-map-test-dl-${process.pid}` }); } catch (e) { try { browser = await chromium.launch({ downloadsPath: `/tmp/scratch-map-test-dl-${process.pid}` }); } catch (e2) { } } }
 const skip = browser ? false : 'playwright-core or Chrome is not available';
 test.after(async () => { if (browser) await browser.close(); server.close(); });
 
@@ -406,6 +406,7 @@ test('copy the link, post to X, save the picture, open the link: the same map, r
   const png = await readFile(await dl.path());
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2400, 1260], 'a 1200x630 picture at twice the pixels');
   assert.equal(dl.suggestedFilename(), '旅行地图.png');
+  assert.ok((await dl.path()).startsWith('/tmp/scratch-map-test-dl-'), 'test downloads go to a temp dir, never ~/Downloads');
   assert.deepEqual(await page.evaluate(() => window.__tracked), [{ name: 'share_copy' }, { name: 'share_x' }, { name: 'share_image' }], 'only the name of the action, never a place or a name');
   // a new tab, with the link
   const mine = await page.evaluate(() => [...window.__been.mine().marks].sort().join());
