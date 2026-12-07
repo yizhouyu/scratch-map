@@ -13,8 +13,11 @@
 //              Nothing is read from the visitor, nothing is sent anywhere until they press it.
 //   shortLinks null = no short links: a shared map lives only in its long link (nothing is uploaded). With a server of your own
 //              that speaks the API at the end of mine.js (the author's: workers/trip-links in his homepage repository):
-//                { endpoint: '/m' }                                      // the maker gets "Get short link" next to "Copy link"
-//              A short link stores the map on that server; the button says so, and nothing is sent until it is pressed.
+//                { endpoint: '/m' }                                      // the maker's "Copy link" becomes "Get your link" (a short link)
+//              A short link stores the map on that server; the line under the buttons says so, and nothing is sent until the
+//              button is pressed. If no short link can be made (offline, server down), the long link is copied instead.
+//                { endpoint: '/m', fullLink: true }                      // also a quiet line under the buttons: "Copy the full link instead"
+//              After a link is made the maker also gets a private edit link (<site>/m/<id>#k=<token>) to copy or send to themselves.
 //   feedback   null = no feedback button. A "Feedback" button (top bar from 900 px wide, and the last line of About) that loads
 //              your own module and calls its openFeedback({ page, lang, view, where, track }) — see yizhouyu.dev/assets/feedback.js:
 //                { module: '/assets/feedback.js' }

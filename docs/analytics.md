@@ -73,6 +73,8 @@
 | `open_shared` | `trip/open_shared`、`trip/open_shared/short` | scope（短链接才带） | 打开了别人分享的地图（short：从短链接打开的） |
 | `make_short_link` | `trip/make_short_link` | | 生成了短链接（只有 site.js 打开了 shortLinks 才有这个按钮） |
 | `delete_short_link` | `trip/delete_short_link` | | 删除了自己的短链接 |
+| `save_edit_link` | `trip/save_edit_link/<copy|send>` | scope | 存了私人编辑链接（copy：复制；send：发给自己）。链接和钥匙都不发 |
+| `open_edit_link` | `trip/open_edit_link` | | 在另一个浏览器打开了私人编辑链接，钥匙验证通过（只记这一下，不记是哪张图） |
 | `remix_map` | `trip/remix_map` | | 在别人的图基础上改 |
 
 这页没有「存图」（他的地图）、「发现错误告诉我」、「打开 GitHub」三个按钮，所以他的地图不发这几个事件；签证地图有。
