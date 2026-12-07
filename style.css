@@ -338,6 +338,16 @@ body.mk #pick{display:none} /* making: the card over the map names the place */
 #acts #short>*{flex:none}
 #acts #short a,#acts #short .st{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} /* the address and the state give way; "Delete" never does */
 #acts #short a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+#acts #editln button{min-height:0;padding:0;border:0;font:inherit;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;background:none}
+#acts #editln button:hover{color:var(--accent)}
+#acts #editln[hidden],#acts #fulllink[hidden]{display:none}
+#acts #editln .ok{color:var(--ink-2)}
+#cta .priv{flex:1 0 100%;margin:-2px 0 0;font-size:12px;line-height:16px;color:var(--muted)}
+/* with short links: a line under the names, and the first question's box grows by as much, so that nothing moves when it is answered */
+.nmhint{height:16px;margin:-4px 0 0;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mk.hint #mkq::after{content:'';height:12px}
+#acts #fulllink button{min-height:0;padding:0;border:0;font:inherit;color:var(--muted);text-decoration:underline;text-underline-offset:2px;white-space:nowrap;background:none}
+#acts #fulllink button:hover{color:var(--accent)}
 #acts #short button{flex:none;min-height:0;padding:0;border:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 #acts #short button:hover{background:none;color:var(--accent)}
 #sub .go{font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
