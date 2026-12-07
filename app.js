@@ -1003,6 +1003,7 @@ function setupMine() {
     const fl = el('p', 'priv'), b = el('button'); fl.id = 'fulllink'; b.type = 'button'; b.onclick = () => copyLink(b); fl.append(b); acts.append(fl);
   }
   side.append(foot, acts);
+  if (window.ResizeObserver) new ResizeObserver(() => document.body.style.setProperty('--acts-h', acts.offsetHeight + 'px')).observe(acts); // (a phone: the page keeps room for the bar)
   // the card over the map
   const pp = el('div'); pp.id = 'pop'; pp.hidden = true; pp.setAttribute('role', 'dialog');
   pp.addEventListener('keydown', e => { // Tab stays in the card; Esc closes it (the handler on the window)

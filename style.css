@@ -446,9 +446,9 @@ body.mk #pick{display:none} /* making: the card over the map names the place */
   .chip{height:42px;padding:0 12px}
   #acts{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transition:transform .25s,visibility .25s}
   #acts.empty{transform:translateY(100%);visibility:hidden} /* nothing to share yet: out of the way of the first question */
-  #toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+  #toast{bottom:max(calc(72px + env(safe-area-inset-bottom)),calc(var(--acts-h,0px) + 8px))}
   #acts button,#cta button{min-height:44px}
-  body.mk #side{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.mk #side{padding-bottom:max(calc(84px + env(safe-area-inset-bottom)),var(--acts-h,0px))} /* the bar at the bottom grows with the lines under a short link: the end of the list stays above it */
   #mkfoot{padding:8px 16px 14px}
   #mkfoot a{display:inline-flex;align-items:center;min-height:40px}
   /* making: the key in one row, the whole-map button beside it (pinch to zoom: no + here) */
