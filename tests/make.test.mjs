@@ -104,7 +104,7 @@ test('first visit: one question (one person or two?) in the panel, in the same b
   }
 });
 
-test('links with a map in them never ask: an old share link with names opens straight into the map; "Edit this one" opens the maker with its people', { skip }, async () => {
+test('links with a map in them never ask: an old share link with names opens straight into the map; "Copy & edit" opens the maker with its people', { skip }, async () => {
   const { page, ctx, errors } = await open(PHONE, SHARED.replace('?still=1', '?still=1&lang=en'));
   assert.equal(await page.evaluate(() => window.__been.MODE), 'view');
   assert.deepEqual(await page.evaluate(() => ({ mk: document.querySelector('#mk').hidden, q: !!document.querySelector('#mkq'), pop: !!document.querySelector('#pop'), h: document.querySelector('#h').textContent })), { mk: true, q: false, pop: false, h: 'Where 小明 & Kate have been' });
@@ -412,7 +412,7 @@ test('copy the link, post to X, save the picture, open the link: the same map, r
   const mine = await page.evaluate(() => [...window.__been.mine().marks].sort().join());
   const tab = await ctx.newPage(); await tab.goto(link.replace(/^.*\/make\//, base + 'make/?still=1&lang=zh')); await ready(tab);
   const v = await tab.evaluate(() => ({ mode: window.__been.MODE, m: [...window.__been.mine().marks].sort().join(), h: document.querySelector('#h').textContent, pk: document.querySelectorAll('.chip').length, mk: document.querySelector('#mk').hidden, cta: [...document.querySelectorAll('#cta button')].map(b => b.textContent), tabs: document.querySelector('#tabs').hidden, rows: document.querySelectorAll('#list .row').length, num: document.querySelector('#num').textContent }));
-  assert.deepEqual(v, { mode: 'view', m: mine, h: '小明和Kate去过的地方', pk: 0, mk: true, cta: ['做一张自己的', '在这张基础上改'], tabs: true, rows: 4, num: '4' }, 'the same map, read-only, no tabs for the empty US and China maps');
+  assert.deepEqual(v, { mode: 'view', m: mine, h: '小明和Kate去过的地方', pk: 0, mk: true, cta: ['做一张自己的', '复制一份来改'], tabs: true, rows: 4, num: '4' }, 'the same map, read-only, no tabs for the empty US and China maps');
   const p = await spot(tab, 'JPN'); await tab.mouse.click(p.x, p.y); await tab.waitForTimeout(300);
   assert.equal(await bits(tab, 'JPN'), 3, 'a tap on a shared map changes nothing');
   assert.match(await tab.textContent('#pick'), /日本都去过/);

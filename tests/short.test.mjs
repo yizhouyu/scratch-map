@@ -152,9 +152,10 @@ test('on: one link button, "Get your link"; nothing is sent before the press; th
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + 'm/' + ID);
   assert.match(await page.textContent('#short'), new RegExp(`m/${ID}·Updates as you edit·Delete$`));
   assert.equal(await page.getAttribute('#short a', 'href'), base + 'm/' + ID, 'the link to share never carries the token');
-  assert.equal(await page.textContent('#editln'), '✓ This browser can edit this link. Save your private edit link to edit it anywhere: Copy · Send to myself');
-  await page.click('#editln button'); await page.waitForTimeout(100);
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + 'm/' + ID + '#k=' + TOKEN, 'Copy: the private edit link');
+  assert.deepEqual(await page.$$eval('#editln > span', s => s.map(x => x.textContent)), ['✓ This browser can edit this link.', 'Save your private edit link so you can edit or delete it from any device: Copy edit link · Send to myself'], 'one line each; why to keep it');
+  assert.equal(await page.textContent('#editcopy'), 'Copy edit link', 'never just "Copy", beside "Copy link"');
+  await page.click('#editcopy'); await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + 'm/' + ID + '#k=' + TOKEN, 'Copy edit link: the private edit link');
   assert.ok(await page.evaluate(() => document.querySelector('#acts .priv').hidden));
   await page.waitForTimeout(1700);
   assert.equal(await page.textContent('#actshort'), 'Copy link');
@@ -265,7 +266,8 @@ test('a wrong edit link: nothing is kept, the address is cleaned, the page says 
   await page.waitForTimeout(500);
   assert.deepEqual([new URL(page.url()).hash, await page.evaluate(() => window.__been.MODE), requests.length, await stored(page)], ['', 'view', 1, null]);
   assert.equal(await page.textContent('#toast span'), '这条编辑链接对这张图无效。');
-  assert.equal(await page.textContent('#cta .priv'), '这是你做的？打开你的编辑链接就能修改。');
+  assert.equal(await page.textContent('#cta .own'), '这是你做的？打开你的私人编辑链接，就能改这一张。');
+  assert.equal(await page.textContent('#ctaremix'), '复制一份来改');
   await ctx.close();
   const o = await open(DESKTOP, `m/${ID}?still=1&lang=en`, { storage: {} });
   await o.page.route(/\/m\/[0-9A-Za-z]{8}$/, r => r.request().method() === 'PUT' ? r.abort('internetdisconnected') : r.fallback());
@@ -276,12 +278,57 @@ test('a wrong edit link: nothing is kept, the address is cleaned, the page says 
   await o.ctx.close();
 });
 
-test('"Edit this one" on a browser that has a short link of its own: the link is put aside with its map (never overwritten), and comes back with it', { skip }, async () => {
+test('an edit link on a browser that has a map of its own: that map is put aside, the page says so, and one tap brings it back', { skip }, async () => {
+  const MINE_LINK = { id: 'Zz9yY8xX', token: 'U'.repeat(43), url: base + 'm/Zz9yY8xX' };
+  for (const own of [null, MINE_LINK]) { // (a map with no link of its own; one with its own short link)
+    const lang = 'en', words = 'The map you had here was put aside. Bring back mine';
+    const storage = { 'been.mine': DRAFT }; if (own) storage['been.link'] = JSON.stringify(own);
+    const { page, ctx, errors, requests } = await open(DESKTOP, `m/${ID}?still=1&lang=${lang}#k=${TOKEN}`, { storage });
+    await page.waitForFunction(() => location.hash === '#make'); await ready(page);
+    assert.equal(requests.length, 1, 'one check');
+    assert.deepEqual(await stored(page), { id: ID, token: TOKEN, url: base + 'm/' + ID }, 'this browser can edit the link');
+    assert.equal(await page.textContent('#sub'), words);
+    await page.click('#restore'); await page.waitForTimeout(200);
+    assert.deepEqual([await page.evaluate(() => localStorage.getItem('been.mine')), await stored(page)], [DRAFT, own], 'its own map (and its own link) are back');
+    assert.equal(await page.textContent('#actshort'), own ? 'Copy link' : 'Get your link');
+    assert.equal(requests.length, 1);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+  // a browser with no map of its own: nothing to bring back, nothing is said
+  const { page, ctx } = await open(DESKTOP, `m/${ID}?still=1&lang=en#k=${TOKEN}`, { storage: {} });
+  await page.waitForFunction(() => location.hash === '#make'); await ready(page);
+  assert.equal(await page.$('#restore'), null); await ctx.close();
+});
+
+test('a delete that fails says the link was not deleted (not that it could not be made), and keeps the link', { skip }, async () => {
+  const link = { id: ID, token: TOKEN, url: base + 'm/' + ID };
+  for (const [lang, words] of [['en', "Couldn't delete the link. Try again later."], ['zh', '没能删除链接，过一会儿再试。']]) {
+    const { page, ctx, errors } = await open(DESKTOP, `?still=1&lang=${lang}#make`, { storage: { 'been.mine': DRAFT, 'been.link': JSON.stringify(link) }, answer: r => r.method === 'DELETE' ? { status: 500 } : null });
+    await page.click('#shortdel'); await page.click('#shortdel'); await page.waitForTimeout(300);
+    assert.equal(await page.textContent('#toast span'), words);
+    assert.deepEqual(await stored(page), link);
+    assert.equal(await page.textContent('#actshort'), lang === 'zh' ? '复制链接' : 'Copy link');
+    assert.deepEqual(errors.filter(e => !/status of 500/.test(e)), []); await ctx.close();
+  }
+});
+
+test('a phone: what the search in the list finds shows above the bar at the bottom (and under the map), not behind it', { skip }, async () => {
+  const link = JSON.stringify({ id: ID, token: TOKEN, url: base + 'm/' + ID });
+  const { page, ctx, errors } = await open(PHONE, '?still=1&lang=en#make', { storage: { 'been.mine': DRAFT, 'been.link': link } });
+  await page.tap('#findq'); await page.keyboard.type('Japan'); await page.waitForTimeout(400);
+  const g = await page.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return { row: r('#list .mrow'), acts: r('#acts'), stage: r('#stage') }; });
+  assert.ok(g.acts.height > 120, `the bar is tall with a link (${g.acts.height})`);
+  assert.ok(g.row.bottom <= g.acts.top && g.row.top >= g.stage.bottom, JSON.stringify(g));
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('"Copy & edit" on a browser that has a short link of its own: the link is put aside with its map (never overwritten), and comes back with it', { skip }, async () => {
   const OTHER = { id: 'Zz9yY8xX', token: 'U'.repeat(43), url: base + 'm/Zz9yY8xX' };
   const { page, ctx, errors, requests } = await open(DESKTOP, `m/${ID}?still=1&lang=en`, { storage: { 'been.mine': DRAFT, 'been.link': JSON.stringify(OTHER) } });
-  assert.equal(await page.textContent('#ctaremix'), 'Edit this one');
+  assert.equal(await page.textContent('#ctaremix'), 'Copy & edit');
   await page.click('#ctaremix'); await ready(page);
   assert.equal(await stored(page), null, 'the remixed map has no short link yet');
+  assert.equal(await page.textContent('#sub'), 'This is now your map to edit. Bring back mine');
   assert.equal(await page.textContent('#actshort'), 'Get your link');
   await page.click('#restore'); await page.waitForTimeout(200);
   assert.deepEqual([await stored(page), await page.evaluate(() => localStorage.getItem('been.mine'))], [OTHER, DRAFT]);
@@ -289,11 +336,11 @@ test('"Edit this one" on a browser that has a short link of its own: the link is
   assert.deepEqual([requests, errors], [[], []]); await ctx.close();
 });
 
-test("in an app's browser (WeChat here) the line under the link says the map stays in the app; the full-link line goes once a link is made", { skip }, async () => {
+test("in an app's browser (WeChat here) the lines under the link say only this app can edit it; the full-link line goes once a link is made", { skip }, async () => {
   const link = JSON.stringify({ id: ID, token: TOKEN, url: base + 'm/' + ID });
   const site = SITE_ON.replace("{ endpoint: '/m' }", "{ endpoint: '/m', fullLink: true }");
   const { page, ctx, errors, requests } = await open({ ...PHONE, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.47' }, '?still=1&lang=zh#make', { site, storage: { 'been.mine': DRAFT, 'been.link': link } });
-  assert.equal(await page.textContent('#editln'), '你是在 App 里打开的，这张图只留在这个 App 里。✓ 这个浏览器可以修改这条链接。存好私人编辑链接，换个设备也能改：复制 · 发给自己');
+  assert.deepEqual(await page.$$eval('#editln > span', s => s.map(x => x.textContent)), ['你是在 App 里打开的：只有这个 App 能修改这条链接。', '✓ 这个浏览器可以修改这条链接。', '存好你的私人编辑链接，换手机也能改、能删：复制编辑链接 · 发给自己']);
   assert.ok(await page.evaluate(() => document.querySelector('#fulllink').hidden));
   assert.deepEqual([requests, errors], [[], []]); await ctx.close();
 });
@@ -303,7 +350,9 @@ test("a short link's page: the map from the server, on the map it was made on, r
     const { page, ctx, errors, requests } = await open(opts, `m/${ID}?still=1&lang=en`).catch(e => { throw new Error((opts.isMobile ? 'phone: ' : 'desktop: ') + e.message); });
     assert.deepEqual(await page.evaluate(() => [window.__been.MODE, window.__been.S.view, location.pathname, location.hash]), ['view', 'us', '/m/' + ID, '']);
     assert.deepEqual(await page.evaluate(() => [...window.__been.mine().marks].sort()), [['CHN', 3], ['FRA', 3], ['JPN', 1], ['US-CA', 3]]);
-    assert.equal(await page.textContent('#ctaremix'), 'Edit this one');
+    assert.equal(await page.textContent('#ctaremix'), 'Copy & edit');
+    assert.equal(await page.textContent('#cta .own'), 'Made this? Open your private edit link to change this one.', 'for its maker, on a line of its own');
+    assert.ok(await page.$eval('#cta .own', p => p.getBoundingClientRect().top >= document.querySelector('#ctaremix').getBoundingClientRect().bottom + 8), 'apart from the buttons');
     await page.$eval('#share', b => b.click()); await page.waitForTimeout(200);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), base + 'm/' + ID);
     await page.click('#ctamake'); await ready(page);
