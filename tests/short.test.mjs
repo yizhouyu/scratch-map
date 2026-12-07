@@ -116,6 +116,7 @@ async function open(opts, path, { storage = { 'been.mine': DRAFT }, on = true, s
   await page.goto(base + path); await ready(page);
   return { page, ctx, errors, requests };
 }
+const until = async (f, ms = 10000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 50)); };
 const stored = page => page.evaluate(() => JSON.parse(localStorage.getItem('been.link')));
 const markInList = async (page, id) => { await page.fill('#findq', id === 'FRA' ? 'France' : 'Mexico'); await page.waitForTimeout(150); await page.$eval('#list .mrow .chip', b => b.click()); await page.waitForTimeout(80); await page.$eval('#pop button[data-k="3"]', b => b.click()); }; // (the place's button in the list opens the card: Both)
 
@@ -193,8 +194,8 @@ test('every later change updates the same link a moment later, with the token; D
 test('the server says the link is gone: this browser forgets it and says so; a refused map says why', { skip }, async () => {
   const link = JSON.stringify({ id: ID, token: TOKEN, url: base + 'm/' + ID });
   const { page, ctx, errors } = await open(DESKTOP, '?still=1&lang=en#make', { storage: { 'been.mine': DRAFT, 'been.link': link }, answer: r => r.method === 'PUT' ? { status: 410, contentType: 'application/json', body: '{"removed":true}' } : r.method === 'POST' ? { status: 400, contentType: 'application/json', body: '{"error":"x"}' } : null });
-  await markInList(page, 'FRA'); await page.waitForTimeout(3000);
-  assert.equal(await stored(page), null);
+  await markInList(page, 'FRA');
+  await page.waitForFunction(() => localStorage.getItem('been.link') === null, null, { timeout: 10000 }); // (2.5 s after the change, and the picture)
   assert.match(await page.textContent('#toast'), /no longer exists/);
   await page.$eval('#actshort', b => b.click()); await page.waitForTimeout(500);
   assert.match(await page.textContent('#toast'), /web address.*The full link was copied/);
@@ -247,11 +248,11 @@ test('the private edit link on a fresh browser: #k leaves the address at once, t
     assert.deepEqual(await page.evaluate(() => [...window.__been.mine().marks].sort()), [['CHN', 3], ['FRA', 3], ['JPN', 1], ['US-CA', 3]], 'the map is the draft');
     assert.equal(await page.textContent('#toast span'), 'This browser can now edit this link.');
     assert.equal(await page.textContent('#actshort'), 'Copy link');
-    await markInList(page, 'MEX'); await page.waitForTimeout(2900);
+    await markInList(page, 'MEX'); await until(() => requests.length > 1); // (2.5 s after the change, and the picture)
     assert.deepEqual([requests[1].method, requests[1].path, requests[1].auth], ['PUT', '/m/' + ID, 'Bearer ' + TOKEN], 'a change updates the same link');
-    await page.click('#shortdel'); await page.click('#shortdel'); await page.waitForTimeout(300);
+    await page.click('#shortdel'); await page.click('#shortdel'); await until(() => requests.length > 2);
     assert.deepEqual([requests[2].method, requests[2].path, requests[2].auth], ['DELETE', '/m/' + ID, 'Bearer ' + TOKEN]);
-    assert.equal(await stored(page), null);
+    await page.waitForFunction(() => localStorage.getItem('been.link') === null);
     await page.goBack(); await ready(page);
     assert.equal(new URL(page.url()).hash, '', 'the history keeps the short link without its #k');
     assert.ok(!page.url().includes(TOKEN));
