@@ -168,6 +168,45 @@ test('the hint over the list is never cut with an ellipsis, on a computer or a p
   }
 });
 
+test('the last person switched on stays on (it never flips both back on, or undoes the year and the kind)', { skip }, async () => {
+  const { page, ctx, errors } = await open(DESKTOP, 'lang=en&v=us');
+  await page.click('#p-wife'); await page.waitForTimeout(200);
+  const year = await page.evaluate(() => { const o = [...document.querySelectorAll('#year option')].map(o => o.value).filter(Boolean); return o[0] || ''; });
+  if (year) { await page.selectOption('#year', year); await page.waitForTimeout(200); }
+  assert.equal(await page.getAttribute('#p-me', 'aria-disabled'), 'true');
+  await page.click('#p-me', { force: true }); await page.waitForTimeout(200); // (aria-disabled: Playwright would wait for it)
+  assert.deepEqual(await page.evaluate(() => { const { S } = window.__been; return [S.me, S.wife, S.year]; }), [true, false, year]);
+  await page.click('#p-wife'); await page.waitForTimeout(200);
+  assert.equal(await page.getAttribute('#p-me', 'aria-disabled'), null, 'two on: either can be switched off');
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('closing a place\'s card (its × or Esc) flies the map back to where it was, unless the map was moved since', { skip }, async () => {
+  const { page, ctx, errors } = await open(DESKTOP, 'lang=en&v=cn');
+  const k = () => page.evaluate(() => window.__been.map.state().k);
+  const k0 = await k();
+  await page.evaluate(() => window.__been.select('CN-SH', true)); await page.waitForTimeout(700);
+  assert.ok(await k() > k0 * 2, 'picking it from the list flies in');
+  await page.click('#card .x'); await page.waitForTimeout(700);
+  assert.ok(Math.abs(await k() - k0) < 1e-6, '× flies back');
+  await page.evaluate(() => window.__been.select('CN-SH', true)); await page.waitForTimeout(700);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(700);
+  assert.ok(Math.abs(await k() - k0) < 1e-6, 'Esc flies back');
+  await page.evaluate(() => window.__been.select('CN-SH', true)); await page.waitForTimeout(700);
+  await page.click('#zi'); await page.waitForTimeout(300); const moved = await k();
+  await page.click('#card .x'); await page.waitForTimeout(700);
+  assert.ok(Math.abs(await k() - moved) < 1e-6, 'moved by the visitor: the map stays where they put it');
+  assert.equal(await page.evaluate(() => window.__been.S.sel), null);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('a place both of us have been to, whose only dated trip one of us made, says that both have been', { skip }, async () => {
+  const { page, ctx } = await open(DESKTOP, 'lang=en&v=cn');
+  const lines = await page.evaluate(() => [...document.querySelectorAll('#list li')].map(li => [li.dataset.id, li.querySelector('.sw').className, li.querySelector('.rd').textContent]));
+  for (const [id, sw, rd] of lines) if (/w-both/.test(sw) && /\(I went\)|\(My wife went\)/.test(rd)) assert.match(rd, /both of us have been/, id + ': ' + rd);
+  await ctx.close();
+});
+
 test('switching a person off: that person\'s item in the key goes to 0 and fades', { skip }, async () => {
   const { page, ctx } = await open(DESKTOP, 'lang=en');
   const read = () => page.evaluate(() => [...document.querySelectorAll('#legend button.lg')].map(b => [b.className.includes('off'), b.querySelector('b').textContent]));

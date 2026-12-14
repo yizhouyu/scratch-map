@@ -54,7 +54,7 @@ Place codes:
 
 A state or a province also lights up its country on the world map, so for the United States and China use the state or province code whenever you know it.
 
-`visited.js` also names the country you live in (`export const HOME = 'USA'`): on the world map, the list of years offers a year only if you went to another country that year.
+`visited.js` also names the country you live in (`export const HOME = 'USA'`): on the world map, the list of years offers a year only if you went to another country that year. A map with fewer than two years to offer shows no list of years.
 
 Everything else (counts, percentages, colours, the list, all three maps) is worked out from these rows.
 
