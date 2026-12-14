@@ -70,7 +70,12 @@
   </section>
   <aside id="card" hidden aria-live="polite"></aside>
 </main>
-<dialog id="about"><button id="aboutx" type="button">×</button><div id="aboutbody"></div></dialog>
+<dialog id="about"><button id="aboutx" type="button">×</button><div id="aboutbody">
+<!-- site:about: a short text for search engines and other readers that run no JavaScript (what the map is, its numbers, links),
+     filled in by the site that publishes a copy, like site:head. The dialog is closed, so it takes no room and nothing moves;
+     the page puts its own About here when it is opened. Empty in the template. -->
+<!-- /site:about -->
+</div></dialog>
 <noscript><p style="padding:5em 2em">这张地图需要 JavaScript。This map needs JavaScript.</p></noscript>
 <script type="module" src="app.js"></script>
 </body>
