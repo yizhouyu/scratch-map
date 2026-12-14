@@ -559,8 +559,8 @@ function play(total) {
   if (reduced) return;
   const sc = scenes[S.view];
   const order = sc.feats.filter(f => f.pid && shown(f.pid)).sort((a, b) => (a.part ? 1 : 0) - (b.part ? 1 : 0)).sort((a, b) => info(a.pid).first < info(b.pid).first ? -1 : info(a.pid).first > info(b.pid).first ? 1 : 0);
-  head(0);
-  map.play(order, total);
+  map.play(order, total); // only the colours come in one by one: the number above stays the final one (counting up from 0 showed
+  // numbers the line under it did not say, "6 states" beside "29 states", Muse 2026-12-14)
 }
 function setView(v) {
   if (v === S.view) return;
@@ -1204,7 +1204,6 @@ async function start() {
       tip.style.left = Math.max(6, Math.min(st.cw - w - 6, p[0] + 14)) + 'px'; tip.style.top = Math.max(6, p[1] - 30) + 'px';
     },
     onMove: () => { if (pop) closePop(); }, // dragging or zooming the map closes the card (the place moves away from it)
-    onIntro: (done, total) => head(done < 0 ? null : Math.round(stats().n * done / total)),
   });
   fitStage();
   map.setScene(scenes[S.view]);

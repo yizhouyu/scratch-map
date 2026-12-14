@@ -87,3 +87,25 @@ test('phone, the owner\'s map, 320 to 400 wide, en and zh: the key, the big coun
     await ctx.close();
   }
 });
+
+test('the big number is the final one from the start: no counting up past numbers the line under it does not say', { skip }, async () => {
+  for (const q of ['', '?v=us', '?v=cn']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => {
+      window.__nums = [];
+      new MutationObserver(() => { const n = document.querySelector('#num'); if (n && n.textContent && window.__nums[window.__nums.length - 1] !== n.textContent) window.__nums.push(n.textContent); })
+        .observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await page.goto(base + q);
+    await ready(page);
+    await page.waitForTimeout(3200); // the colours come in for about 2.6 s
+    if (!q) { await page.click('#t-us'); await page.waitForTimeout(3200); }
+    const seen = await page.evaluate(() => window.__nums);
+    const final = await page.evaluate(() => document.querySelector('#num').textContent);
+    const sub = await page.evaluate(() => document.querySelector('#sub').textContent);
+    assert.ok(sub.includes(final), q + ': the line under the number says ' + final + ': ' + sub);
+    assert.ok(seen.every(n => Number(n) > 0), q + ': never 0 or a part of the way: ' + seen.join(', '));
+    assert.ok(seen.length <= (q ? 1 : 2), q + ': one number per map: ' + seen.join(', '));
+    await page.close();
+  }
+});
