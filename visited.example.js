@@ -15,6 +15,10 @@ export const TRIPS = [
   { when: '2022-12', to: '2023-01', where: {
     'US-NV': { zh: '拉斯维加斯', en: 'Las Vegas' },
     'US-AZ': { zh: '大峡谷南缘', en: 'Grand Canyon, South Rim' } } },
+  // several videos of one trip: a short title for each, and the card lists them all
+  { when: '2021-07', where: ['ISL'], zh: '环岛自驾', en: 'Around the island by car', vlogs: [
+    { zh: '黄金圈', en: 'The Golden Circle', url: yt('YOUR_VIDEO_ID') },
+    { zh: '冰河湖', en: 'Jökulsárlón', url: yt('YOUR_OTHER_VIDEO_ID') }] },
   // a Chinese province lights up China too
   { when: '2019-10', where: ['CN-SC'], zh: '成都、九寨沟', en: 'Chengdu, Jiuzhaigou' },
   // only one of you went, and you no longer know when

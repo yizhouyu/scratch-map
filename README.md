@@ -39,9 +39,10 @@ To look at it on your computer: `python3 -m http.server 8000`, then open http://
 |---|---|
 | `when` | `'YYYY-MM'`, the month the trip started. `'YYYY'` if you only know the year. `''` if you do not know: then no date is shown. |
 | `to` | Optional `'YYYY-MM'`, when the trip ran into another month. |
-| `where` | The places the trip lights up (see the codes below). A list, or, when one trip covered several places, `{ code: { zh, en, vlog } }` so that each place shows only what was seen there. |
+| `where` | The places the trip lights up (see the codes below). A list, or, when one trip covered several places, `{ code: { zh, en, vlog, vlogs } }` so that each place shows only what was seen there. |
 | `zh`, `en` | A few words on what you saw, in Chinese and English. `''` if all you know is that you have been. |
-| `vlog` | Optional link to a video or playlist. |
+| `vlog` | Optional link to a video or playlist (the card says "Watch the vlog ↗"). |
+| `vlogs` | Optional, when a trip or one of its places has several videos: `[{ zh, en, url }, …]`, one short title each in Chinese and English (`{ zh: '大蓝洞', en: 'Great Blue Hole', url: '…' }`). The card lists them all by title ("Watch the vlogs: Xunantunich ↗ · Great Blue Hole ↗") in place of `vlog`; with more than four it shows the first three and "N more", so the card stays short. One video: `vlog` is enough. A list of one is shown like `vlog`. Rows with only `vlog` work as before. |
 | `who` | Leave out when you went together. `'both'`: each of you has been, not on the same trip. `'me'` / `'wife'`: one of you went. The map shows everything in three colours; the two people can be switched off one at a time, and the key filters to one kind. |
 | `about` | Optional `{ zh, en }` words in place of a date, such as `In middle school`. |
 | `home` | `true` for a place you grew up in (no date). |
@@ -145,7 +146,7 @@ About the map of China: the outline follows the way China draws its own borders,
 
 然后把文字改成你自己的：标题和所有文字在 `i18n.js`（页面里写的是「我们」「我」「太太」，按你的情况改），网址、标题和链接预览的描述在 `index.html` 开头。统计、署名（页脚「做的人 @…」）、「发到 X」按钮、你其他地图的链接（`moreMaps`，显示在「说明」末尾和名单下面那一行）和短链接（`shortLinks`，要有自己的服务器；打开后制作页只有一个链接按钮「获取链接」，给的是短链接，服务器连不上时退回复制长链接；同时给一条私人编辑链接 `<网站>/m/<id>#k=<钥匙>`（钥匙在 `#` 后面，不发给服务器），在别的浏览器打开它就能接着改、能删（那个浏览器原来的图会放到一边，页面上有「恢复我原来的」，改动之前一点就回来）；按钮写「复制编辑链接」，不只写「复制」，免得当成分享用的链接；`fullLink: true` 时按钮下面多一行「改为复制完整链接（不上传）」；API 在 `mine.js` 末尾，作者自己的服务器是他主页仓库里的 `workers/trip-links`）都由 `site.js` 决定，模板默认全部关闭（统计和署名为空），换成你自己的账号即可；统计记什么、不记什么见 `docs/analytics.md`。
 
-每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
+每个字段怎么写，见上面英文部分的表格，或者 `visited.js` 开头的说明。一个地方有好几集视频时用 `vlogs`：`[{ zh: '大蓝洞', en: 'Great Blue Hole', url: '…' }, …]`，每集一个中英文短标题，卡片上写「看 vlog：苏南图尼奇金字塔 ↗ · 大蓝洞 ↗」，多于四集时先列三集和「还有 N 集」；只有一集用 `vlog` 就行，原来只写 `vlog` 的照常能用。地点代码：国家用三字母码（`data/places.json`），美国各州用 `US-` 加邮政缩写，中国各省用 `CN-` 加两个字母（`data/cn-provinces.json`）。
 
 点一个国家、州或省，地图上会用星号标出首都、首府或省会（世界图的首都数据和特殊情况的处理见上面的 "Map data"；`tests/` 里有自动检查）。地图数据的来源和许可见上面的 "Map data"。中国图的轮廓按中国的画法（Natural Earth 的中国视角版本），不是经过审图的官方地图。
 
