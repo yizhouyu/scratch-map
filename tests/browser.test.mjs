@@ -6,6 +6,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { noPrivateWords, privateHits } from './private-words.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 let chromium = null;
@@ -100,6 +101,7 @@ test('every country and territory can be opened and gets a star and a name for e
   assert.deepEqual(r.bad, []); assert.deepEqual(errors, []); await ctx.close();
 });
 
+const shown = []; // the words of every page the next test opens, for the check after it
 test('the words on the page: English has no Chinese, Chinese has no English sentences, nothing says scratch or 刮, nothing is a placeholder', { skip }, async () => {
   for (const q of ['', 'v=us', 'v=cn', 'sel=ZAF', 'v=us&sel=US-IL', 'sel=SGP']) for (const lang of ['en', 'zh']) {
     const { page, ctx } = await open(DESKTOP, `lang=${lang}&${q}`);
@@ -111,7 +113,7 @@ test('the words on the page: English has no Chinese, Chinese has no English sent
     });
     const where = `${lang} [${q}]`, strip = s => s.replace(/https?:\/\/\S+/g, '');
     assert.ok(!/scratch|刮/i.test(all.whole + all.attrs), where + ': scratch / 刮');
-    assert.ok(!/Helen/i.test(all.whole), where + ': a name');
+    shown.push(all.whole);
     const meta = await page.evaluate(() => [document.title, ...['meta[name=description]', 'meta[property="og:title"]', 'meta[property="og:description"]'].map(s => document.querySelector(s).content)].join('\n'));
     if (lang === 'en') assert.ok(!/[\u3400-\u9fff]/.test(meta), where + ': Chinese in the title or description of the English page: ' + meta);
     else assert.ok(!/[A-Za-z]{3,}/.test(meta), where + ': English in the title or description of the Chinese page: ' + meta);
@@ -123,6 +125,11 @@ test('the words on the page: English has no Chinese, Chinese has no English sent
     assert.ok(!/暂无|未知|待定|N\/A|TBD|unknown|not known|\bnull\b|undefined|NaN/i.test(all.chrome), where + ': a placeholder');
     await ctx.close();
   }
+});
+
+test('the pages of the test above show none of the private words', { skip: skip || noPrivateWords }, () => {
+  assert.ok(shown.length, 'the test above ran');
+  assert.equal(shown.filter(t => privateHits(t)).length, 0, 'a page shows a private word');
 });
 
 test('Illinois is one of the places both of us have been, in the one both-colour, with no date and no place made up', { skip }, async () => {
