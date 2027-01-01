@@ -6,6 +6,7 @@ import { decodeWorld } from '../geo.js';
 import { T } from '../i18n.js';
 import { TRIPS } from '../visited.js';
 import { findPlaces, fold } from '../mine.js';
+import { noPrivateWords, privateHits } from './private-words.mjs';
 
 const json = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
 const caps = json('capitals.json'), places = json('places.json'), world = decodeWorld(json('world.json'));
@@ -78,7 +79,9 @@ test('Illinois: each of us has been, no date, no invented place, no name for the
   assert.ok(rows.some(r => r.who === 'me') && rows.some(r => r.who === 'wife'));
   assert.ok(rows.every(r => r.who === 'me' || r.who === 'wife'), 'no row says that we went together');
   const w = rows.find(r => r.who === 'wife'); assert.equal(w.when, ''); assert.equal(w.zh, ''); assert.equal(w.en, ''); assert.ok(!w.vlog && !w.about);
-  assert.ok(!/Helen/i.test(JSON.stringify(TRIPS)));
+});
+test('the trips carry none of the private words', { skip: noPrivateWords }, () => {
+  assert.equal(privateHits(JSON.stringify(TRIPS)), 0, 'a private word is in visited.js');
 });
 
 // ---- the page as a template
